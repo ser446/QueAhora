@@ -326,3 +326,11 @@ export async function completeLibraryImportAuthor(importId, rowNumber, credits) 
   if (error) fail(error, "No pudimos completar la autoría.");
   return data;
 }
+
+export async function completeLibraryImportDate(importId, rowNumber, finishedOn) {
+  const {data, error} = await supabase.rpc("completar_fecha_importacion", {
+    p_lote_id: importId, p_numero_fila: rowNumber, p_fecha_fin: finishedOn,
+  }).single();
+  if (error) fail(error, "No pudimos corregir la fecha de finalización.");
+  return data;
+}

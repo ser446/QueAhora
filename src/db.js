@@ -38,3 +38,4 @@ export const processLatestLibraryImport = real.processLatestLibraryImport;
 export const listLatestLibraryImports = real.listLatestLibraryImports;
 export const listLibraryImportReviewRows = real.listLibraryImportReviewRows;
 export const completeLibraryImportAuthor = real.completeLibraryImportAuthor;
+export const completeLibraryImportDate = real.completeLibraryImportDate;

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {completeLibraryImportAuthor,listLatestLibraryImports,listLibraryImportReviewRows,processLatestLibraryImport,registerLibraryImport} from "../db.js";
+import {completeLibraryImportAuthor,completeLibraryImportDate,listLatestLibraryImports,listLibraryImportReviewRows,processLatestLibraryImport,registerLibraryImport} from "../db.js";
 import {parseLibraryCsv} from "../importCsv.js";
 
 function newImportId(){
@@ -54,7 +54,24 @@ function CompleteImportAuthor({row,onSave,busy}){
  </form>;
 }
 
-function ImportReviewRows({importId,origin,onSave,busy}){
+const missingFinishDate="Falta una fecha de finalización válida.";
+const argentinaDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Argentina/Buenos_Aires"});
+
+function CompleteImportDate({onSave,busy}){
+ const [date,setDate]=useState("");
+ return <form onSubmit={event=>{
+  event.preventDefault();
+  onSave(date);
+ }}>
+  <label>Fecha de finalización
+   <input className="field" type="date" required max={argentinaDate.format(new Date())}
+    value={date} disabled={busy} onChange={event=>setDate(event.target.value)}/>
+  </label>
+  <button className="chip" disabled={busy||!date}>Guardar y reintentar</button>
+ </form>;
+}
+
+function ImportReviewRows({importId,origin,onSaveAuthor,onSaveDate,busy}){
  const [result,setResult]=useState(null);
  useEffect(()=>{
   let active=true;
@@ -72,8 +89,10 @@ function ImportReviewRows({importId,origin,onSave,busy}){
   <b>{row.titulo_original||"Sin título"}</b>{row.autor_original&&" · "+row.autor_original}
   <div className="note">Registro {row.numero_fila} · {row.motivo||"Requiere revisión."}</div>
   {origin==="bookmory"&&row.titulo_original?.trim()&&!row.autor_original?.trim()&&
-   !["Falta una fecha de finalización válida.","Estado de lectura sin equivalencia."].includes(row.motivo)&&
-   <CompleteImportAuthor row={row} onSave={onSave} busy={busy}/>}
+   ![missingFinishDate,"Estado de lectura sin equivalencia."].includes(row.motivo)&&
+   <CompleteImportAuthor row={row} onSave={onSaveAuthor} busy={busy}/>}
+  {origin==="goodreads"&&row.motivo===missingFinishDate&&
+   <CompleteImportDate onSave={date=>onSaveDate(row.numero_fila,date)} busy={busy}/>}
  </li>)}</ul>;
 }
 
@@ -158,14 +177,14 @@ export default function ImportLibrary({go}){
   }
  };
 
- const completeAuthor=async (lotId,rowNumber,credits)=>{
+ const retryRow=async (save,lotId,rowNumber,value)=>{
   if(working.current)return;
   working.current=true;
   setBusy(true);
   setError("");
   setNotice("");
   try {
-   const row=await completeLibraryImportAuthor(lotId,rowNumber,credits);
+   const row=await save(lotId,rowNumber,value);
    setNotice(row.estado==="incorporado"?"Libro incorporado a tu biblioteca."
     :row.estado==="duplicado"?"El libro ya estaba en tu biblioteca."
     :row.motivo||"La fila todavía requiere revisión.");
@@ -210,7 +229,8 @@ export default function ImportLibrary({go}){
      {openReviewId===lot.id?"Ocultar filas para revisar":"Ver filas para revisar"}
     </button>
     {openReviewId===lot.id&&<ImportReviewRows key={lot.id} importId={lot.id} origin={lot.origen} busy={busy}
-     onSave={(rowNumber,credits)=>completeAuthor(lot.id,rowNumber,credits)}/>}
+     onSaveAuthor={(rowNumber,credits)=>retryRow(completeLibraryImportAuthor,lot.id,rowNumber,credits)}
+     onSaveDate={(rowNumber,date)=>retryRow(completeLibraryImportDate,lot.id,rowNumber,date)}/>}
    </>}
   </article>)}
  </>;

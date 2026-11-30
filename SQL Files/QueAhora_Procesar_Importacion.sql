@@ -2,6 +2,7 @@ begin;
 
 alter table public.importacion_detalles add column if not exists autor_corregido text;
 alter table public.importacion_detalles add column if not exists autoria_corregida jsonb;
+alter table public.importacion_detalles add column if not exists fecha_fin_corregida date;
 alter table public.obras_autores
     add column if not exists rol text not null default 'autor'
     check (rol in ('autor', 'compilador', 'coordinador'));
@@ -60,7 +61,7 @@ begin
     end if;
 
     for fila in
-        select d.id, d.titulo_original, coalesce(d.autor_corregido, d.autor_original) as autor_original, d.autoria_corregida, f.datos
+        select d.id, d.titulo_original, coalesce(d.autor_corregido, d.autor_original) as autor_original, d.autoria_corregida, d.fecha_fin_corregida, f.datos
         from public.importacion_detalles d
         join public.importacion_filas_originales f on f.detalle_id = d.id
         where d.importacion_id = lote.id and d.estado = 'pendiente'
@@ -100,7 +101,9 @@ begin
                 end if;
             end if;
 
-            if estado_lectura = 'terminado' and partes is not null then
+            if estado_lectura = 'terminado' and fila.fecha_fin_corregida is not null then
+                fecha_fin := fila.fecha_fin_corregida;
+            elsif estado_lectura = 'terminado' and partes is not null then
                 begin
                     fecha_fin := make_date(partes[1]::integer, partes[2]::integer, partes[3]::integer);
                 exception when datetime_field_overflow then
@@ -390,5 +393,41 @@ revoke execute on function public.procesar_ultima_importacion(text) from public,
 grant execute on function public.procesar_ultima_importacion(text) to authenticated;
 revoke execute on function public.completar_autor_importacion(uuid, integer, text) from public, anon;
 grant execute on function public.completar_autor_importacion(uuid, integer, text) to authenticated;
+
+create or replace function public.completar_fecha_importacion(
+    p_lote_id uuid, p_numero_fila integer, p_fecha_fin date
+)
+returns table (estado text, motivo text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if p_fecha_fin is null or not isfinite(p_fecha_fin) or p_fecha_fin < date '0001-01-01'
+       or p_fecha_fin > (now() at time zone 'America/Argentina/Buenos_Aires')::date then
+        raise exception 'Ingresá una fecha de finalización válida y que no sea futura.';
+    end if;
+
+    perform pg_catalog.pg_advisory_xact_lock(761528094::bigint);
+    update public.importacion_detalles d
+    set fecha_fin_corregida = p_fecha_fin, estado = 'pendiente', motivo = null
+    from public.importaciones i
+    where i.id = p_lote_id and i.usuario_id = auth.uid() and i.origen = 'goodreads'
+      and d.importacion_id = i.id and d.numero_fila = p_numero_fila
+      and d.estado = 'requiere_revision' and d.motivo = 'Falta una fecha de finalización válida.';
+
+    if not found then
+        raise exception 'Esa fila ya no está disponible para corregir la fecha.';
+    end if;
+
+    perform public.procesar_importacion_interna('goodreads', p_lote_id, p_numero_fila);
+    return query
+    select d.estado, d.motivo from public.importacion_detalles d
+    where d.importacion_id = p_lote_id and d.numero_fila = p_numero_fila;
+end;
+$$;
+
+revoke execute on function public.completar_fecha_importacion(uuid, integer, date) from public, anon;
+grant execute on function public.completar_fecha_importacion(uuid, integer, date) to authenticated;
 
 commit;

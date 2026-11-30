@@ -314,3 +314,11 @@ export async function listLibraryImportReviewRows(importId) {
   if (error) fail(error, "No pudimos cargar las filas para revisar.");
   return data;
 }
+
+export async function completeLibraryImportAuthor(importId, rowNumber, author) {
+  const {data, error} = await supabase.rpc("completar_autor_importacion", {
+    p_lote_id: importId, p_numero_fila: rowNumber, p_autor: author,
+  }).single();
+  if (error) fail(error, "No pudimos completar el autor.");
+  return data;
+}

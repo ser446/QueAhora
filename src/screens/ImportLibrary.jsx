@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {listLatestLibraryImports,listLibraryImportReviewRows,processLatestLibraryImport,registerLibraryImport} from "../db.js";
+import {completeLibraryImportAuthor,listLatestLibraryImports,listLibraryImportReviewRows,processLatestLibraryImport,registerLibraryImport} from "../db.js";
 import {parseLibraryCsv} from "../importCsv.js";
 
 function newImportId(){
@@ -10,7 +10,21 @@ function newImportId(){
  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
 }
 
-function ImportReviewRows({importId}){
+function CompleteImportAuthor({row,onSave,busy}){
+ const [author,setAuthor]=useState("");
+ return <form onSubmit={event=>{
+  event.preventDefault();
+  if(author.trim())onSave(row.numero_fila,author.trim());
+ }}>
+  <label>Autor de {row.titulo_original}
+   <input className="field" value={author} required disabled={busy}
+    onChange={event=>setAuthor(event.target.value)}/>
+  </label>
+  <button className="chip" disabled={busy||!author.trim()}>Guardar y reintentar</button>
+ </form>;
+}
+
+function ImportReviewRows({importId,origin,onSave,busy}){
  const [result,setResult]=useState(null);
  useEffect(()=>{
   let active=true;
@@ -27,12 +41,15 @@ function ImportReviewRows({importId}){
  return <ul>{result.rows.map(row=><li key={row.numero_fila}>
   <b>{row.titulo_original||"Sin título"}</b>{row.autor_original&&" · "+row.autor_original}
   <div className="note">Registro {row.numero_fila} · {row.motivo||"Requiere revisión."}</div>
+  {origin==="bookmory"&&row.titulo_original?.trim()&&!row.autor_original?.trim()&&
+   row.motivo==="Falta el título o el autor."&&<CompleteImportAuthor row={row} onSave={onSave} busy={busy}/>}
  </li>)}</ul>;
 }
 
 export default function ImportLibrary({go}){
  const [preview,setPreview]=useState(null);
  const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
  const [saved,setSaved]=useState(false);
  const [imports,setImports]=useState(null);
@@ -58,6 +75,7 @@ export default function ImportLibrary({go}){
   const file=event.target.files?.[0];
   if(working.current)return;
   setError("");
+  setNotice("");
   setPreview(null);
   setSaved(false);
   if(!file)return;
@@ -79,6 +97,7 @@ export default function ImportLibrary({go}){
   working.current=true;
   setBusy(true);
   setError("");
+  setNotice("");
   try {
    await registerLibraryImport(preview.id,preview.origin,preview.records);
    setSaved(true);
@@ -96,8 +115,29 @@ export default function ImportLibrary({go}){
   working.current=true;
   setBusy(true);
   setError("");
+  setNotice("");
   try {
    await processLatestLibraryImport(origin);
+   refreshImports();
+  } catch(error) {
+   setError(error.message);
+  } finally {
+   working.current=false;
+   setBusy(false);
+  }
+ };
+
+ const completeAuthor=async (lotId,rowNumber,author)=>{
+  if(working.current)return;
+  working.current=true;
+  setBusy(true);
+  setError("");
+  setNotice("");
+  try {
+   const row=await completeLibraryImportAuthor(lotId,rowNumber,author);
+   setNotice(row.estado==="incorporado"?"Libro incorporado a tu biblioteca."
+    :row.estado==="duplicado"?"El libro ya estaba en tu biblioteca."
+    :row.motivo||"La fila todavía requiere revisión.");
    refreshImports();
   } catch(error) {
    setError(error.message);
@@ -114,6 +154,7 @@ export default function ImportLibrary({go}){
    <input className="field" type="file" accept=".csv,text/csv" disabled={busy} onChange={load}/>
   </label>
   {error&&<p className="note" role="alert">{error}</p>}
+  {notice&&<p className="note" role="status">{notice}</p>}
   {preview&&<>
    <h3>{preview.origin==="goodreads"?"Goodreads":"Bookmory"} · {preview.records.length} filas</h3>
    <ul>{preview.records.slice(0,5).map(({titulo,autor},index)=><li key={index}>{titulo||"Sin título"}{autor&&" · "+autor}</li>)}</ul>
@@ -137,7 +178,8 @@ export default function ImportLibrary({go}){
      onClick={()=>setOpenReviewId(openReviewId===lot.id?null:lot.id)}>
      {openReviewId===lot.id?"Ocultar filas para revisar":"Ver filas para revisar"}
     </button>
-    {openReviewId===lot.id&&<ImportReviewRows key={lot.id} importId={lot.id}/>}
+    {openReviewId===lot.id&&<ImportReviewRows key={lot.id} importId={lot.id} origin={lot.origen} busy={busy}
+     onSave={(rowNumber,author)=>completeAuthor(lot.id,rowNumber,author)}/>}
    </>}
   </article>)}
  </>;

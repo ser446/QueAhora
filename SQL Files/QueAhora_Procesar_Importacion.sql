@@ -1,6 +1,10 @@
 begin;
 
-create or replace function public.procesar_ultima_importacion(p_origen text)
+alter table public.importacion_detalles add column if not exists autor_corregido text;
+
+create or replace function public.procesar_importacion_interna(
+    p_origen text, p_lote_id uuid, p_numero_fila integer
+)
 returns jsonb
 language plpgsql
 security definer
@@ -42,6 +46,7 @@ begin
     select i.* into lote
     from public.importaciones i
     where i.usuario_id = lector and i.origen = p_origen
+      and (p_lote_id is null or i.id = p_lote_id)
     order by i.creado_en desc, i.id desc
     limit 1 for update;
 
@@ -50,10 +55,11 @@ begin
     end if;
 
     for fila in
-        select d.id, d.titulo_original, d.autor_original, f.datos
+        select d.id, d.titulo_original, coalesce(d.autor_corregido, d.autor_original) as autor_original, f.datos
         from public.importacion_detalles d
         join public.importacion_filas_originales f on f.detalle_id = d.id
         where d.importacion_id = lote.id and d.estado = 'pendiente'
+          and (p_numero_fila is null or d.numero_fila = p_numero_fila)
         order by d.numero_fila
         for update of d
     loop
@@ -227,7 +233,57 @@ begin
 end;
 $$;
 
+revoke execute on function public.procesar_importacion_interna(text, uuid, integer)
+    from public, anon, authenticated;
+
+create or replace function public.procesar_ultima_importacion(p_origen text)
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $$
+    select public.procesar_importacion_interna(p_origen, null, null);
+$$;
+
+create or replace function public.completar_autor_importacion(
+    p_lote_id uuid, p_numero_fila integer, p_autor text
+)
+returns table (estado text, motivo text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if nullif(btrim(p_autor), '') is null then
+        raise exception 'Completá el nombre del autor.';
+    end if;
+
+    perform pg_catalog.pg_advisory_xact_lock(761528094::bigint);
+    update public.importacion_detalles d
+    set autor_corregido = btrim(p_autor), estado = 'pendiente', motivo = null
+    from public.importaciones i
+    where i.id = p_lote_id and i.usuario_id = auth.uid() and i.origen = 'bookmory'
+      and d.importacion_id = i.id and d.numero_fila = p_numero_fila
+      and d.estado = 'requiere_revision'
+      and d.motivo = 'Falta el título o el autor.'
+      and nullif(btrim(d.titulo_original), '') is not null
+      and nullif(btrim(d.autor_original), '') is null;
+
+    if not found then
+        raise exception 'Esa fila ya no está disponible para completar el autor.';
+    end if;
+
+    perform public.procesar_importacion_interna('bookmory', p_lote_id, p_numero_fila);
+
+    return query
+    select d.estado, d.motivo from public.importacion_detalles d
+    where d.importacion_id = p_lote_id and d.numero_fila = p_numero_fila;
+end;
+$$;
+
 revoke execute on function public.procesar_ultima_importacion(text) from public, anon;
 grant execute on function public.procesar_ultima_importacion(text) to authenticated;
+revoke execute on function public.completar_autor_importacion(uuid, integer, text) from public, anon;
+grant execute on function public.completar_autor_importacion(uuid, integer, text) to authenticated;
 
 commit;

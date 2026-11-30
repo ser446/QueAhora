@@ -15,15 +15,19 @@ const toEntry = (e, rv) => ({id: e.id, bookId: e.book_id, status: e.status, form
   rating: e.rating || 0, review: rv ? rv.body : "", rs: rv ? rv.status : "none", reason: rv ? rv.reject_reason || "" : ""});
 
 // ---- Catálogo
-const catalogColumns = "id, titulo, obras_autores(orden_autoria, autores(nombre))";
+const catalogColumns = "id, titulo, obras_autores(orden_autoria, rol, autores(nombre))";
 
 const toCatalogBook = obra => ({
     id: obra.id,
     t: obra.titulo,
     a: (obra.obras_autores ?? [])
       .sort((a, b) => (a.orden_autoria ?? Infinity) - (b.orden_autoria ?? Infinity))
-      .map(relacion => relacion.autores?.nombre)
-      .filter(Boolean)
+      .filter(relacion => relacion.autores?.nombre)
+      .map(({autores, rol}) => {
+        if (rol === "compilador") return autores.nombre + " (compilación)";
+        if (rol === "coordinador") return autores.nombre + " (coordinación)";
+        return autores.nombre;
+      })
       .join(", "),
     c: parseInt(obra.id.slice(0, 8), 16) % 5,
 });
@@ -315,10 +319,10 @@ export async function listLibraryImportReviewRows(importId) {
   return data;
 }
 
-export async function completeLibraryImportAuthor(importId, rowNumber, author) {
-  const {data, error} = await supabase.rpc("completar_autor_importacion", {
-    p_lote_id: importId, p_numero_fila: rowNumber, p_autor: author,
+export async function completeLibraryImportAuthor(importId, rowNumber, credits) {
+  const {data, error} = await supabase.rpc("completar_autoria_importacion", {
+    p_lote_id: importId, p_numero_fila: rowNumber, p_creditos: credits,
   }).single();
-  if (error) fail(error, "No pudimos completar el autor.");
+  if (error) fail(error, "No pudimos completar la autoría.");
   return data;
 }

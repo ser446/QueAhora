@@ -11,16 +11,46 @@ function newImportId(){
 }
 
 function CompleteImportAuthor({row,onSave,busy}){
- const [author,setAuthor]=useState("");
+ const [credits,setCredits]=useState([{id:0,nombre:"",rol:"autor"}]);
+ const nextId=useRef(1);
+ const changeCredit=(id,field,value)=>{
+  setCredits(current=>current.map(credit=>credit.id===id?{...credit,[field]:value}:credit));
+ };
+ const names=credits.map(credit=>credit.nombre.trim().replace(/\s+/g," ").toLowerCase());
+ const duplicateNames=new Set(names.filter(Boolean)).size<names.filter(Boolean).length;
+ const valid=names.every(Boolean)&&!duplicateNames&&credits.some(credit=>credit.rol==="autor");
+
  return <form onSubmit={event=>{
   event.preventDefault();
-  if(author.trim())onSave(row.numero_fila,author.trim());
+  if(valid)onSave(row.numero_fila,credits.map(({nombre,rol})=>({nombre:nombre.trim(),rol})));
  }}>
-  <label>Autor de {row.titulo_original}
-   <input className="field" value={author} required disabled={busy}
-    onChange={event=>setAuthor(event.target.value)}/>
-  </label>
-  <button className="chip" disabled={busy||!author.trim()}>Guardar y reintentar</button>
+  <fieldset disabled={busy}>
+   <legend>Autoría de {row.titulo_original}</legend>
+   {credits.map((credit,index)=><div key={credit.id}>
+    <label>Nombre {credits.length>1?index+1:"del autor"}
+     <input className="field" value={credit.nombre} required
+      onChange={event=>changeCredit(credit.id,"nombre",event.target.value)}/>
+    </label>
+    {(credits.length>1||credit.rol!=="autor")&&<>
+     <label>Rol
+      <select className="field" value={credit.rol}
+       onChange={event=>changeCredit(credit.id,"rol",event.target.value)}>
+       <option value="autor">Autor</option>
+       <option value="compilador">Compilación</option>
+       <option value="coordinador">Coordinación</option>
+      </select>
+     </label>
+     {credits.length>1&&<button className="chip" type="button" aria-label={`Quitar nombre ${index+1}`}
+      onClick={()=>setCredits(current=>current.filter(item=>item.id!==credit.id))}>Quitar</button>}
+    </>}
+   </div>)}
+   <button className="chip" type="button" onClick={()=>{
+    const id=nextId.current++;
+    setCredits(current=>[...current,{id,nombre:"",rol:"autor"}]);
+   }}>Agregar otro nombre</button>
+   {duplicateNames&&<p className="note" role="status">Ingresá cada nombre una sola vez.</p>}
+   <button className="chip" disabled={!valid}>Guardar y reintentar</button>
+  </fieldset>
  </form>;
 }
 
@@ -42,7 +72,8 @@ function ImportReviewRows({importId,origin,onSave,busy}){
   <b>{row.titulo_original||"Sin título"}</b>{row.autor_original&&" · "+row.autor_original}
   <div className="note">Registro {row.numero_fila} · {row.motivo||"Requiere revisión."}</div>
   {origin==="bookmory"&&row.titulo_original?.trim()&&!row.autor_original?.trim()&&
-   row.motivo==="Falta el título o el autor."&&<CompleteImportAuthor row={row} onSave={onSave} busy={busy}/>}
+   !["Falta una fecha de finalización válida.","Estado de lectura sin equivalencia."].includes(row.motivo)&&
+   <CompleteImportAuthor row={row} onSave={onSave} busy={busy}/>}
  </li>)}</ul>;
 }
 
@@ -127,14 +158,14 @@ export default function ImportLibrary({go}){
   }
  };
 
- const completeAuthor=async (lotId,rowNumber,author)=>{
+ const completeAuthor=async (lotId,rowNumber,credits)=>{
   if(working.current)return;
   working.current=true;
   setBusy(true);
   setError("");
   setNotice("");
   try {
-   const row=await completeLibraryImportAuthor(lotId,rowNumber,author);
+   const row=await completeLibraryImportAuthor(lotId,rowNumber,credits);
    setNotice(row.estado==="incorporado"?"Libro incorporado a tu biblioteca."
     :row.estado==="duplicado"?"El libro ya estaba en tu biblioteca."
     :row.motivo||"La fila todavía requiere revisión.");
@@ -179,7 +210,7 @@ export default function ImportLibrary({go}){
      {openReviewId===lot.id?"Ocultar filas para revisar":"Ver filas para revisar"}
     </button>
     {openReviewId===lot.id&&<ImportReviewRows key={lot.id} importId={lot.id} origin={lot.origen} busy={busy}
-     onSave={(rowNumber,author)=>completeAuthor(lot.id,rowNumber,author)}/>}
+     onSave={(rowNumber,credits)=>completeAuthor(lot.id,rowNumber,credits)}/>}
    </>}
   </article>)}
  </>;

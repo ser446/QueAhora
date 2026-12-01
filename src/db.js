@@ -40,3 +40,7 @@ export const listLatestLibraryImports = real.listLatestLibraryImports;
 export const listLibraryImportReviewRows = real.listLibraryImportReviewRows;
 export const completeLibraryImportAuthor = real.completeLibraryImportAuthor;
 export const completeLibraryImportDate = real.completeLibraryImportDate;
+
+export const findCoverEditions = real.findCoverEditions;
+export const uploadEditionCover = real.uploadEditionCover;
+export const assignEditionCover = real.assignEditionCover;

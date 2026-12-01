@@ -343,3 +343,33 @@ export async function completeLibraryImportDate(importId, rowNumber, finishedOn)
   if (error) fail(error, "No pudimos corregir la fecha de finalización.");
   return data;
 }
+
+export async function findCoverEditions(value) {
+  const isbn = value.replace(/[\s-]/g, "").toUpperCase();
+  const column = /^[0-9]{13}$/.test(isbn) ? "isbn_13" : "isbn_10";
+  if (column === "isbn_10" && !/^[0-9]{9}[0-9X]$/.test(isbn)) {
+    throw new Error("Ingresá un ISBN de 10 o 13 caracteres.");
+  }
+
+  const {data, error} = await supabase.from("ediciones")
+    .select("id, isbn_10, isbn_13, editorial, formato, tapa_ruta, estado_verificacion, obra:obras(" + catalogColumns + ")")
+    .eq(column, isbn)
+    .order("id");
+  if (error) fail(error, "No pudimos buscar la edición.");
+  return data.filter(edition => edition.obra && edition.estado_verificacion !== "rechazada")
+    .map(edition => ({...edition, obra: toCatalogBook(edition.obra), coverUrl: coverUrl(edition.tapa_ruta)}));
+}
+
+export async function uploadEditionCover(path, file) {
+  const {error} = await supabase.storage.from("tapas-libros").upload(path, file, {
+    contentType: file.type,
+  });
+  if (error) fail(error, "No pudimos subir el archivo de portada.");
+}
+
+export async function assignEditionCover(editionId, path) {
+  const {error} = await supabase.rpc("asignar_portada_edicion", {
+    p_edicion: editionId, p_ruta: path,
+  });
+  if (error) fail(error, "No pudimos vincular la portada. Volvé a intentar o buscá la edición para comprobar si ya tiene portada.");
+}

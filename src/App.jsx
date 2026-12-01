@@ -15,6 +15,7 @@ import CatalogBook from "./screens/CatalogBook.jsx";
 import Log from "./screens/Log.jsx";
 import Profile from "./screens/Profile.jsx";
 import AddBook from "./screens/AddBook.jsx";
+import AdminCovers from "./screens/AdminCovers.jsx";
 import Moderation from "./screens/Moderation.jsx";
 
 // Pantallas que requieren haber ingresado (si no, se muestra Login)
@@ -115,7 +116,7 @@ export default function App(){
    {scr.n==="log"&&user&&<Log key={scr.entryId} entry={entries.find(e=>e.id===scr.entryId)} upd={upd} go={go} toast={setToast}/>}
    {scr.n==="add"&&user&&<AddBook addBook={addBook}/>}
    {scr.n==="admin"&&isAdmin&&<>
-    <p role="status">Tu cuenta tiene acceso a Administración.</p>
+    <AdminCovers key={user.id} userId={user.id}/>
     <button className="item" onClick={()=>go("profile")}>Volver a mi perfil <span>›</span></button>
    </>}
    {scr.n==="admin"&&!isAdmin&&<button className="item" onClick={()=>go("profile")}>Volver a mi perfil <span>›</span></button>}

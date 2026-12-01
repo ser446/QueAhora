@@ -12,7 +12,11 @@ const transitions={
 };
 const argentinaDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Argentina/Buenos_Aires"});
 
-export default function CatalogLibrary({userId,go,filter}){
+const searchText=value=>value.normalize("NFD").replace(/\p{M}/gu,"")
+ .toLocaleLowerCase("es").trim().replace(/\s+/g," ");
+
+export default function CatalogLibrary({userId,go,filter,initialReadQuery=""}){
+ const [readQuery,setReadQuery]=useState(initialReadQuery);
  const [result,setResult]=useState(null);
  const [saving,setSaving]=useState(false);
  const mounted=useRef(false);
@@ -74,16 +78,28 @@ export default function CatalogLibrary({userId,go,filter}){
   return()=>{active=false;mounted.current=false};
  },[userId]);
 
- const visible=result?.entries?.filter(entry=>entry.status===filter)??[];
+ const inStatus=result?.entries?.filter(entry=>entry.status===filter)??[];
+ const term=searchText(readQuery);
+ const visible=filter==="terminado"
+  ? inStatus
+   .filter(({book})=>!term||[book.t,book.a].some(value=>searchText(value||"").includes(term)))
+   .sort((a,b)=>(b.finishedOn||"").localeCompare(a.finishedOn||""))
+  : inStatus;
  return <>
   <div>{Object.entries(labels).map(([status,label])=>
    <button key={status} className={"chip"+(status===filter?" active":"")}
     aria-pressed={status===filter} disabled={saving} onClick={()=>{setFinishingId(null);setFeedback(null);go("library",{f:status})}}>{label}</button>
   )}</div>
   <div className="section">{labels[filter]}</div>
+  {filter==="terminado"&&<label>Buscar en Leídos
+   <input className="search" type="search" placeholder="Título o autor"
+    value={readQuery} onChange={event=>setReadQuery(event.target.value)}/>
+  </label>}
   {!result&&<p className="note" role="status">Cargando tu biblioteca…</p>}
   {result?.error&&<p className="note" role="alert">No pudimos cargar tu biblioteca.</p>}
-  {result?.entries&&visible.length===0&&<p className="note">No hay libros en «{labels[filter]}».</p>}
+  {result?.entries&&visible.length===0&&<p className="note" role="status">
+   {inStatus.length?"No encontramos libros con ese título o autor.":"No hay libros en «"+labels[filter]+"»."}
+  </p>}
   {feedback&&<p className="note" role={feedback.error?"alert":"status"}>{feedback.message}</p>}
   {feedback?.review&&<div>
    <button className="chip" onClick={()=>go("catalogBook",{
@@ -95,7 +111,7 @@ export default function CatalogLibrary({userId,go,filter}){
   {visible.map(entry=><article className="catalog-library-card" key={entry.id}>
    <div className="catalog-library-row">
     <button className="catalog-library-book"
-    disabled={saving} onClick={()=>go("catalogBook",{id:entry.book.id,from:"library",libraryFilter:filter,finishedOn:entry.finishedOn,reviewEntryId:entry.status==="terminado"?entry.id:null})}>
+    disabled={saving} onClick={()=>go("catalogBook",{id:entry.book.id,from:"library",libraryFilter:filter,readQuery,finishedOn:entry.finishedOn,reviewEntryId:entry.status==="terminado"?entry.id:null})}>
     <Cover b={entry.book} cls="mini"/>
     <div><b>{entry.book.t}</b>{entry.book.a&&<div className="muted">{entry.book.a}</div>}
     {entry.format&&<div className="muted">Formato · {entry.format}</div>}</div>

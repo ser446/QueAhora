@@ -49,24 +49,42 @@ function coverUrl(path) {
   return path ? supabase.storage.from("tapas-libros").getPublicUrl(path).data.publicUrl : null;
 }
 
-async function withCatalogCovers(books) {
+function editionCoverUrl(edition) {
+  const storedCover = coverUrl(edition?.tapa_ruta);
+  if (storedCover || edition?.estado_verificacion === "rechazada") return storedCover;
+
+  const isbn = [edition?.isbn_13, edition?.isbn_10].find(value =>
+    typeof value === "string" && /^(?:[0-9]{13}|[0-9]{9}[0-9X])$/.test(value)
+  );
+  return isbn ? "https://covers.openlibrary.org/b/isbn/" + isbn + "-M.jpg?default=false" : null;
+}
+
+async function withCatalogCovers(books, requestedIsbn) {
   if (!books.length) return books;
 
   const {data, error} = await supabase.from("ediciones")
-    .select("id, obra_id, tapa_ruta")
+    .select("id, obra_id, tapa_ruta, isbn_13, isbn_10, estado_verificacion")
     .in("obra_id", books.map(book => book.id))
-    .not("tapa_ruta", "is", null)
     .order("id");
-  // Las tarjetas mantienen la portada provisoria si no pueden leer las tapas.
   if (error) return books;
 
-  const firstCover = new Map();
+  const stored = new Map();
+  const fallback = new Map();
+  const exact = new Map();
   for (const edition of data) {
-    if (edition.tapa_ruta && !firstCover.has(edition.obra_id)) {
-      firstCover.set(edition.obra_id, coverUrl(edition.tapa_ruta));
+    const url = editionCoverUrl(edition);
+    if (!url) continue;
+
+    if (requestedIsbn && [edition.isbn_13, edition.isbn_10].includes(requestedIsbn)) {
+      if (!exact.has(edition.obra_id)) exact.set(edition.obra_id, url);
     }
+    const covers = edition.tapa_ruta ? stored : fallback;
+    if (!covers.has(edition.obra_id)) covers.set(edition.obra_id, url);
   }
-  return books.map(book => ({...book, coverUrl: firstCover.get(book.id)}));
+  return books.map(book => ({
+    ...book,
+    coverUrl: exact.get(book.id) ?? stored.get(book.id) ?? fallback.get(book.id),
+  }));
 }
 
 export async function listFeaturedBooks() {
@@ -107,11 +125,11 @@ export async function searchCatalogBooks(query) {
   for (const result of results) {
     for (const obra of result.data) books.set(obra.id, toCatalogBook(obra));
   }
-  return withCatalogCovers([...books.values()].slice(0, 30));
+  return withCatalogCovers([...books.values()].slice(0, 30), isbn);
 }
 
 export async function getCatalogBook(id) {
-  const editionFields = "id, isbn_13, isbn_10, editorial, anio_publicacion, paginas, idioma, formato";
+  const editionFields = "id, isbn_13, isbn_10, editorial, anio_publicacion, paginas, idioma, formato, estado_verificacion";
   const get = fields => catalogQuery(
     catalogColumns + ", descripcion, idioma_original, ediciones(" + fields + ")"
   ).eq("id", id).order("id", {referencedTable: "ediciones"}).maybeSingle();
@@ -131,7 +149,7 @@ export async function getCatalogBook(id) {
     language: obra.idioma_original,
     editions: (obra.ediciones ?? []).map(edition => ({
       ...edition,
-      coverUrl: coverUrl(edition.tapa_ruta),
+      coverUrl: editionCoverUrl(edition),
     })),
   };
 }
@@ -149,7 +167,7 @@ export async function addCatalogBook(bookId, editionId, status, finishedOn) {
 
 export async function listCatalogLibrary(userId) {
   const {data, error} = await supabase.from("biblioteca_usuario")
-    .select("id, obras(" + catalogColumns + "), ediciones!biblioteca_edicion_obra_correcta(formato, tapa_ruta), lecturas(id, estado, fecha_fin, creado_en)")
+    .select("id, obras(" + catalogColumns + "), ediciones!biblioteca_edicion_obra_correcta(formato, tapa_ruta, isbn_13, isbn_10, estado_verificacion), lecturas(id, estado, fecha_fin, creado_en)")
     .eq("usuario_id", userId)
     .order("agregado_en", {ascending: false})
     .order("id")
@@ -161,7 +179,7 @@ export async function listCatalogLibrary(userId) {
     id: entry.id,
     book: {
   ...toCatalogBook(entry.obras),
-  coverUrl: coverUrl(entry.ediciones?.tapa_ruta),
+  coverUrl: editionCoverUrl(entry.ediciones),
 },
     format: entry.ediciones?.formato,
     status: entry.lecturas?.[0]?.estado ?? "pendiente",

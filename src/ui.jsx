@@ -4,7 +4,7 @@ export function Cover({b,cls="cover",style,url=b.coverUrl}) {
  const [failedUrl,setFailedUrl]=useState(null);
  return <div className={cls+" c"+b.c} style={{...style,overflow:"hidden",overflowWrap:"anywhere",position:"relative"}}>
   {url&&url!==failedUrl
-    ? <img src={url} alt={"Tapa de "+b.t} loading="lazy" onError={()=>setFailedUrl(url)}
+    ? <img src={url} alt={"Tapa de "+b.t} loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailedUrl(url)}
        style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>
     : b.t.toUpperCase()}
  </div>;

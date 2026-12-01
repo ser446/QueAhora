@@ -25,6 +25,7 @@ export const listFeaturedBooks = isConfigured
   : async () => (await demo.listBooks()).slice(0, 2);
 
 export const searchCatalogBooks = real.searchCatalogBooks;
+export const hasAdminAccess = real.hasAdminAccess;
 export const getCatalogBook = real.getCatalogBook;
 export const listCatalogLibrary = real.listCatalogLibrary;
 export const addCatalogBook = real.addCatalogBook;

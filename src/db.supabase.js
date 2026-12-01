@@ -14,6 +14,15 @@ const toProfile = r => r ? ({nombre: r.nombre || "", apellido: r.apellido || "",
 const toEntry = (e, rv) => ({id: e.id, bookId: e.book_id, status: e.status, formats: e.formats || ["Físico"], date: e.finished_on || "",
   rating: e.rating || 0, review: rv ? rv.body : "", rs: rv ? rv.status : "none", reason: rv ? rv.reject_reason || "" : ""});
 
+export async function hasAdminAccess(userId) {
+  const {data, error} = await supabase.from("administradores")
+    .select("usuario_id")
+    .eq("usuario_id", userId)
+    .maybeSingle();
+  if (error) fail(error, "No pudimos consultar el acceso a Administración.");
+  return Boolean(data);
+}
+
 // ---- Catálogo
 const catalogColumns = "id, titulo, obras_autores(orden_autoria, rol, autores(nombre))";
 

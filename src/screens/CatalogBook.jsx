@@ -2,6 +2,7 @@ import {useEffect,useState} from "react";
 import {addCatalogBook,getCatalogBook} from "../db.js";
 import CatalogPublicReviews from "./CatalogPublicReviews.jsx";
 import CatalogReview from "./CatalogReview.jsx";
+import CoverSuggestion from "./CoverSuggestion.jsx";
 import {useCoverFallback} from "../useCoverFallback.js";
 import {Cover,GoogleBooksCredit} from "../ui.jsx";
 
@@ -105,7 +106,8 @@ export default function CatalogBook({id,onBack,user,onLogin,readingFinishedOn,in
    {book.editions.map(edition=>{
     const cover=covers.cover(edition.coverUrl);
     const details=editionFields.filter(([key])=>edition[key]!=null&&edition[key]!=="");
-    return <article className="listbook" key={edition.id}>
+    return <article key={edition.id}>
+     <div className="listbook">
      <div style={{width:96,flex:"none"}}>
       <Cover b={book} url={cover.url} onUnavailable={cover.onUnavailable} style={{width:96,height:144}}/>
       {cover.sourceUrl&&<GoogleBooksCredit url={cover.sourceUrl}/>}
@@ -113,6 +115,9 @@ export default function CatalogBook({id,onBack,user,onLogin,readingFinishedOn,in
      <div>{details.length?details.map(([key,label])=>
       <div className="muted" key={key}><strong>{label}</strong> · {edition[key]}</div>
      ):<p className="note">Edición sin datos adicionales.</p>}</div>
+     </div>
+     {user&&edition.tapa_ruta===null&&edition.estado_verificacion!=="rechazada"&&
+      <CoverSuggestion key={user.id+":"+edition.id} editionId={edition.id}/>}
     </article>;
    })}
    <CatalogPublicReviews key={id+":"+reviewRevision} bookId={id}/>

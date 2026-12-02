@@ -9,6 +9,7 @@ import Library from "./screens/Library.jsx";
 import ImportLibrary from "./screens/ImportLibrary.jsx";
 import CatalogLibrary from "./screens/CatalogLibrary.jsx";
 import {isConfigured} from "./supabase.js";
+import ManualCatalogBook from "./screens/ManualCatalogBook.jsx";
 import Search from "./screens/Search.jsx";
 import Book from "./screens/Book.jsx";
 import CatalogBook from "./screens/CatalogBook.jsx";
@@ -114,7 +115,8 @@ export default function App(){
    {scr.n==="catalogBook"&&<CatalogBook key={scr.id} id={scr.id} carriedCover={scr.carriedCover} readingFinishedOn={scr.finishedOn} reviewEntryId={scr.reviewEntryId} openReview={scr.openReview} inLibrary={scr.from === "library"} user={user} onLogin={()=>go("login")} onBack={()=>go(scr.from||"search",scr.from==="library"?{f:scr.libraryFilter,readQuery:scr.readQuery,carriedCover:scr.carriedCover}:{carriedCover:scr.carriedCover})}/>}
    {scr.n==="book"&&<Book id={scr.id} go={go} add={add} entries={entries} user={user}/>}
    {scr.n==="log"&&user&&<Log key={scr.entryId} entry={entries.find(e=>e.id===scr.entryId)} upd={upd} go={go} toast={setToast}/>}
-   {scr.n==="add"&&user&&<AddBook addBook={addBook}/>}
+   {scr.n==="add"&&user&&(isConfigured?<ManualCatalogBook go={go}/>:<AddBook addBook={addBook}/>)}
+   {scr.n==="add"&&!user&&<button className="btn" onClick={()=>go("login")}>Ingresá para cargar un libro</button>}
    {scr.n==="admin"&&isAdmin&&<>
     <AdminCovers key={user.id} userId={user.id}/>
     <button className="item" onClick={()=>go("profile")}>Volver a mi perfil <span>›</span></button>

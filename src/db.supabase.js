@@ -413,3 +413,57 @@ export async function findGoogleBooksCover(isbn, fallback = false) {
   pendingGoogleBooksCovers.set(key, ongoing);
   return ongoing;
 }
+
+export async function suggestEditionCover(editionId, file, source) {
+  const {data: {session}} = await supabase.auth.getSession();
+  if (!session) throw new Error("Ingresá a tu cuenta.");
+
+  const path = session.user.id + "/" + editionId;
+  const {error} = await supabase.storage.from("portadas-sugeridas").upload(path, file, {
+    contentType: file.type,
+    metadata: {fuente: source},
+  });
+  if (error?.statusCode === "409" || error?.statusCode === 409) {
+    throw new Error("Ya hay una sugerencia tuya para esta edición.");
+  }
+  if (error) fail(error, "No pudimos enviar la portada. Volvé a intentar.");
+}
+
+export async function addManualCatalogBook({title, author, isbn}, work, edition) {
+  const {data, error} = await supabase.rpc("alta_manual_biblioteca", {
+    p_titulo: title,
+    p_autor: author,
+    p_isbn: isbn,
+    p_obra: work,
+    p_edicion: edition,
+  });
+  if (error) fail(error, "No pudimos guardar el libro.");
+  return data;
+}
+
+export async function findManualEdition(isbn) {
+  if (!isbn) return [];
+  let isbn10 = isbn.length === 10 ? isbn : null;
+  let isbn13 = isbn.length === 13 ? isbn : null;
+  if (isbn10) {
+    const base = "978" + isbn10.slice(0, 9);
+    const total = [...base].reduce((sum, digit, index) => sum + Number(digit) * (index % 2 ? 3 : 1), 0);
+    isbn13 = base + (10 - total % 10) % 10;
+  } else if (isbn13.startsWith("978")) {
+    const base = isbn13.slice(3, 12);
+    const total = [...base].reduce((sum, digit, index) => sum + Number(digit) * (10 - index), 0);
+    const check = (11 - total % 11) % 11;
+    isbn10 = base + (check === 10 ? "X" : check);
+  }
+  const lookup = supabase.from("ediciones")
+    .select("id,isbn_10,isbn_13,obra:obras(" + catalogColumns + ")");
+  const {data, error} = await (isbn10
+    ? lookup.or("isbn_10.eq." + isbn10 + ",isbn_13.eq." + isbn13)
+    : lookup.eq("isbn_13", isbn13))
+    .limit(10);
+  if (error) fail(error, "No pudimos comprobar el ISBN.");
+  return data.filter(edition => edition.obra).map(edition => ({
+    id: edition.id,
+    book: toCatalogBook(edition.obra),
+  }));
+}

@@ -1,6 +1,8 @@
 import {useEffect,useState} from "react";
 import {findCoverEditions,uploadEditionCover,assignEditionCover,findGoogleBooksCover} from "../db.js";
 
+import {GoogleBooksCredit} from "../ui.jsx";
+
 const formats={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
 
 export default function AdminCovers({userId}){
@@ -103,7 +105,7 @@ export default function AdminCovers({userId}){
     {googleCover?.coverUrl&&<div>
      <img src={googleCover.coverUrl} alt={"Portada candidata de "+edition.obra.t} width="120"
       referrerPolicy="no-referrer" onError={()=>setGoogleCover({imageUnavailable:true})}/>
-     <p><a href={googleCover.sourceUrl} target="_blank" rel="noreferrer">Ver edición en Google Books</a></p>
+     <GoogleBooksCredit url={googleCover.sourceUrl}/>
     </div>}
     {googleCover&&!googleCover.coverUrl&&<p className="note" role="status">
      {googleCover.imageUnavailable?"No pudimos mostrar la portada de Google Books.":"Google Books no devolvió una portada para ese ISBN."}

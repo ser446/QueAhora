@@ -392,9 +392,9 @@ export async function assignEditionCover(editionId, path) {
   if (error) fail(error, "No pudimos vincular la portada. Volvé a intentar o buscá la edición para comprobar si ya tiene portada.");
 }
 
-export async function findGoogleBooksCover(isbn) {
+export async function findGoogleBooksCover(isbn, fallback = false) {
   const {data, error} = await supabase.functions.invoke("google-books-cover", {
-    body: {isbn},
+    body: {isbn, fallback},
   });
   if (error) fail(error, "No pudimos consultar Google Books.");
   return data;

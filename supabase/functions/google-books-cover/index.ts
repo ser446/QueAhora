@@ -30,19 +30,49 @@ Deno.serve(async (request) => {
   if (!url || !anon || !key) return reply({ error: "Google Books no está configurado." }, 503);
 
   try {
-    // PostgREST valida la sesión y la política de administradores solo deja ver el permiso propio.
-    const permission = await fetch(url + "/rest/v1/administradores?select=usuario_id&limit=1", {
-      headers: { apikey: anon, Authorization: authorization },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!permission.ok || !(await permission.json()).length) {
-      return reply({ error: "Se requiere acceso a Administración." }, 403);
-    }
-
     const body = await request.json().catch(() => null);
     const isbn = typeof body?.isbn === "string" ? body.isbn : "";
     if (!/^(?:[0-9]{13}|[0-9]{9}[0-9X])$/.test(isbn)) {
       return reply({ error: "Ingresá un ISBN válido." }, 400);
+    }
+
+    const sessionHeaders = { apikey: anon, Authorization: authorization };
+    if (body?.fallback === true) {
+      const session = await fetch(url + "/auth/v1/user", {
+        headers: sessionHeaders, signal: AbortSignal.timeout(5000),
+      });
+      if (!session.ok) return reply({ error: "Ingresá a tu cuenta." }, 401);
+
+      const edition = new URL(url + "/rest/v1/ediciones");
+      edition.searchParams.set("select", "id");
+      edition.searchParams.set(isbn.length === 13 ? "isbn_13" : "isbn_10", "eq." + isbn);
+      edition.searchParams.set("tapa_ruta", "is.null");
+      edition.searchParams.set("estado_verificacion", "neq.rechazada");
+      edition.searchParams.set("limit", "1");
+      const catalog = await fetch(edition, {
+        headers: sessionHeaders, signal: AbortSignal.timeout(5000),
+      });
+      if (!catalog.ok) return reply({ error: "No pudimos verificar la edición." }, 502);
+      if (!(await catalog.json()).length) return reply({ coverUrl: null });
+
+      const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!service) return reply({ error: "El respaldo todavía no está configurado." }, 503);
+      const budget = await fetch(url + "/rest/v1/rpc/reservar_consulta_google_books", {
+        method: "POST",
+        headers: { apikey: service, Authorization: "Bearer " + service, "Content-Type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!budget.ok) return reply({ error: "No pudimos verificar el cupo." }, 503);
+      if (!(await budget.json())) return reply({ error: "Cupo temporal agotado." }, 429);
+    } else {
+      // La política de administradores solo deja ver el permiso de la propia cuenta.
+      const permission = await fetch(url + "/rest/v1/administradores?select=usuario_id&limit=1", {
+        headers: sessionHeaders, signal: AbortSignal.timeout(5000),
+      });
+      if (!permission.ok || !(await permission.json()).length) {
+        return reply({ error: "Se requiere acceso a Administración." }, 403);
+      }
     }
 
     const lookup = new URL("https://www.googleapis.com/books/v1/volumes");

@@ -1,8 +1,8 @@
-import {useEffect,useState} from "react";
-import {addCatalogBook,getCatalogBook} from "../db.js";
+import {useEffect,useRef,useState} from "react";
+import {addCatalogBook,findGoogleBooksCover,getCatalogBook} from "../db.js";
 import CatalogPublicReviews from "./CatalogPublicReviews.jsx";
 import CatalogReview from "./CatalogReview.jsx";
-import {Cover} from "../ui.jsx";
+import {Cover,GoogleBooksCredit} from "../ui.jsx";
 
 const readingStates={
  pendiente:"Quiero leer",leyendo:"Leyendo",terminado:"Leído",abandonado:"Abandonado",
@@ -15,6 +15,36 @@ const editionFields=[
  ["paginas","Páginas"],["idioma","Idioma"],["formato","Formato"],
  ["isbn_13","ISBN-13"],["isbn_10","ISBN-10"],
 ];
+
+function EditionCover({book,edition,canUseGoogleBooks}){
+ const [google,setGoogle]=useState(null);
+ const attempted=useRef(false);
+ const mounted=useRef(false);
+ useEffect(()=>{
+  mounted.current=true;
+  return ()=>{mounted.current=false};
+ },[]);
+
+ const findFallback=async()=>{
+  if(attempted.current||!canUseGoogleBooks)return;
+  const prefix="https://covers.openlibrary.org/b/isbn/";
+  if(!edition.coverUrl?.startsWith(prefix))return;
+  attempted.current=true;
+  const isbn=edition.coverUrl.slice(prefix.length).split("-")[0];
+  try{
+   const candidate=await findGoogleBooksCover(isbn,true);
+   if(mounted.current&&candidate?.coverUrl)setGoogle(candidate);
+  }catch{
+   // Sin respaldo disponible, la portada de texto sigue visible.
+  }
+ };
+
+ return <div style={{width:96,flex:"none"}}>
+  <Cover b={book} url={google?.coverUrl||edition.coverUrl} onUnavailable={findFallback}
+   style={{width:96,height:144}}/>
+  {google&&<GoogleBooksCredit url={google.sourceUrl}/>}
+ </div>;
+}
 
 export default function CatalogBook({id,onBack,user,onLogin,readingFinishedOn,inLibrary,reviewEntryId,openReview}){
  const [result,setResult]=useState(null);
@@ -103,7 +133,7 @@ export default function CatalogBook({id,onBack,user,onLogin,readingFinishedOn,in
    {book.editions.map(edition=>{
     const details=editionFields.filter(([key])=>edition[key]!=null&&edition[key]!=="");
     return <article className="listbook" key={edition.id}>
-     <Cover b={book} url={edition.coverUrl} style={{width:96,height:144,flex:"none"}}/>
+     <EditionCover key={user?.id||"guest"} book={book} edition={edition} canUseGoogleBooks={Boolean(user)}/>
      <div>{details.length?details.map(([key,label])=>
       <div className="muted" key={key}><strong>{label}</strong> · {edition[key]}</div>
      ):<p className="note">Edición sin datos adicionales.</p>}</div>

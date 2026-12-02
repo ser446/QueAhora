@@ -44,3 +44,4 @@ export const completeLibraryImportDate = real.completeLibraryImportDate;
 export const findCoverEditions = real.findCoverEditions;
 export const uploadEditionCover = real.uploadEditionCover;
 export const assignEditionCover = real.assignEditionCover;
+export const findGoogleBooksCover = real.findGoogleBooksCover;

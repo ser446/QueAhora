@@ -391,3 +391,11 @@ export async function assignEditionCover(editionId, path) {
   });
   if (error) fail(error, "No pudimos vincular la portada. Volvé a intentar o buscá la edición para comprobar si ya tiene portada.");
 }
+
+export async function findGoogleBooksCover(isbn) {
+  const {data, error} = await supabase.functions.invoke("google-books-cover", {
+    body: {isbn},
+  });
+  if (error) fail(error, "No pudimos consultar Google Books.");
+  return data;
+}

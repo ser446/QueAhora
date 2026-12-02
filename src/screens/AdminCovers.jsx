@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react";
-import {findCoverEditions,uploadEditionCover,assignEditionCover} from "../db.js";
+import {findCoverEditions,uploadEditionCover,assignEditionCover,findGoogleBooksCover} from "../db.js";
 
 const formats={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
 
@@ -12,6 +12,7 @@ export default function AdminCovers({userId}){
  const [uploadedPath,setUploadedPath]=useState("");
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
+ const [googleCover,setGoogleCover]=useState(null);
  const [saved,setSaved]=useState(false);
  const edition=editions?.find(item=>item.id===selectedId);
 
@@ -27,6 +28,7 @@ export default function AdminCovers({userId}){
   setFile(null);
   setUploadedPath("");
   setSaved(false);
+  setGoogleCover(null);
   setError("");
  };
 
@@ -40,6 +42,18 @@ export default function AdminCovers({userId}){
    const results=await findCoverEditions(isbn);
    setEditions(results);
    if(results.length===1)setSelectedId(results[0].id);
+  }catch(e){setError(e.message)}
+  finally{setBusy(false)}
+ };
+
+ const searchGoogle=async ()=>{
+  if(busy||!edition)return;
+  setBusy(true);
+  setError("");
+  setGoogleCover(null);
+  try{
+   const result=await findGoogleBooksCover(edition.isbn_13||edition.isbn_10);
+   setGoogleCover(result);
   }catch(e){setError(e.message)}
   finally{setBusy(false)}
  };
@@ -84,6 +98,17 @@ export default function AdminCovers({userId}){
    <h4>{edition.obra.t}</h4>
    <p>{[edition.obra.a,edition.editorial,edition.isbn_13||edition.isbn_10].filter(Boolean).join(" · ")}</p>
    {(edition.coverUrl||preview)&&<img src={preview||edition.coverUrl} alt="Portada de la edición" width="120"/>}
+   {!edition.tapa_ruta&&!saved&&<div>
+    <button className="chip" type="button" disabled={busy} onClick={searchGoogle}>Buscar en Google Books</button>
+    {googleCover?.coverUrl&&<div>
+     <img src={googleCover.coverUrl} alt={"Portada candidata de "+edition.obra.t} width="120"
+      referrerPolicy="no-referrer" onError={()=>setGoogleCover({imageUnavailable:true})}/>
+     <p><a href={googleCover.sourceUrl} target="_blank" rel="noreferrer">Ver edición en Google Books</a></p>
+    </div>}
+    {googleCover&&!googleCover.coverUrl&&<p className="note" role="status">
+     {googleCover.imageUnavailable?"No pudimos mostrar la portada de Google Books.":"Google Books no devolvió una portada para ese ISBN."}
+    </p>}
+   </div>}
    {saved?<p role="status">Portada guardada.</p>
     :edition.tapa_ruta?<p role="status">Esta edición ya tiene portada.</p>
     :<form onSubmit={save}>

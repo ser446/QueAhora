@@ -392,10 +392,24 @@ export async function assignEditionCover(editionId, path) {
   if (error) fail(error, "No pudimos vincular la portada. Volvé a intentar o buscá la edición para comprobar si ya tiene portada.");
 }
 
+const pendingGoogleBooksCovers = new Map();
+
 export async function findGoogleBooksCover(isbn, fallback = false) {
-  const {data, error} = await supabase.functions.invoke("google-books-cover", {
-    body: {isbn, fallback},
-  });
-  if (error) fail(error, "No pudimos consultar Google Books.");
-  return data;
+  const session = await supabase.auth.getSession();
+  const userId = session.data.session?.user.id;
+  if (!userId) throw new Error("Ingresá a tu cuenta.");
+
+  const key = userId + ":" + fallback + ":" + isbn;
+  const active = pendingGoogleBooksCovers.get(key);
+  if (active) return active;
+
+  const ongoing = (async () => {
+    const {data, error} = await supabase.functions.invoke("google-books-cover", {
+      body: {isbn, fallback},
+    });
+    if (error) fail(error, "No pudimos consultar Google Books.");
+    return data;
+  })().finally(() => pendingGoogleBooksCovers.delete(key));
+  pendingGoogleBooksCovers.set(key, ongoing);
+  return ongoing;
 }

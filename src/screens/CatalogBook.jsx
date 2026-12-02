@@ -1,7 +1,8 @@
-import {useEffect,useRef,useState} from "react";
-import {addCatalogBook,findGoogleBooksCover,getCatalogBook} from "../db.js";
+import {useEffect,useState} from "react";
+import {addCatalogBook,getCatalogBook} from "../db.js";
 import CatalogPublicReviews from "./CatalogPublicReviews.jsx";
 import CatalogReview from "./CatalogReview.jsx";
+import {useCoverFallback} from "../useCoverFallback.js";
 import {Cover,GoogleBooksCredit} from "../ui.jsx";
 
 const readingStates={
@@ -16,37 +17,8 @@ const editionFields=[
  ["isbn_13","ISBN-13"],["isbn_10","ISBN-10"],
 ];
 
-function EditionCover({book,edition,canUseGoogleBooks}){
- const [google,setGoogle]=useState(null);
- const attempted=useRef(false);
- const mounted=useRef(false);
- useEffect(()=>{
-  mounted.current=true;
-  return ()=>{mounted.current=false};
- },[]);
-
- const findFallback=async()=>{
-  if(attempted.current||!canUseGoogleBooks)return;
-  const prefix="https://covers.openlibrary.org/b/isbn/";
-  if(!edition.coverUrl?.startsWith(prefix))return;
-  attempted.current=true;
-  const isbn=edition.coverUrl.slice(prefix.length).split("-")[0];
-  try{
-   const candidate=await findGoogleBooksCover(isbn,true);
-   if(mounted.current&&candidate?.coverUrl)setGoogle(candidate);
-  }catch{
-   // Sin respaldo disponible, la portada de texto sigue visible.
-  }
- };
-
- return <div style={{width:96,flex:"none"}}>
-  <Cover b={book} url={google?.coverUrl||edition.coverUrl} onUnavailable={findFallback}
-   style={{width:96,height:144}}/>
-  {google&&<GoogleBooksCredit url={google.sourceUrl}/>}
- </div>;
-}
-
-export default function CatalogBook({id,onBack,user,onLogin,readingFinishedOn,inLibrary,reviewEntryId,openReview}){
+export default function CatalogBook({id,onBack,user,onLogin,readingFinishedOn,inLibrary,reviewEntryId,openReview,carriedCover}){
+ const covers=useCoverFallback(user?.id,carriedCover);
  const [result,setResult]=useState(null);
  const [reviewRevision,setReviewRevision]=useState(0);
  useEffect(()=>{
@@ -131,9 +103,13 @@ export default function CatalogBook({id,onBack,user,onLogin,readingFinishedOn,in
    <h4 className="section">Ediciones</h4>
    {!book.editions.length&&<p className="note">Todavía no hay ediciones cargadas.</p>}
    {book.editions.map(edition=>{
+    const cover=covers.cover(edition.coverUrl);
     const details=editionFields.filter(([key])=>edition[key]!=null&&edition[key]!=="");
     return <article className="listbook" key={edition.id}>
-     <EditionCover key={user?.id||"guest"} book={book} edition={edition} canUseGoogleBooks={Boolean(user)}/>
+     <div style={{width:96,flex:"none"}}>
+      <Cover b={book} url={cover.url} onUnavailable={cover.onUnavailable} style={{width:96,height:144}}/>
+      {cover.sourceUrl&&<GoogleBooksCredit url={cover.sourceUrl}/>}
+     </div>
      <div>{details.length?details.map(([key,label])=>
       <div className="muted" key={key}><strong>{label}</strong> · {edition[key]}</div>
      ):<p className="note">Edición sin datos adicionales.</p>}</div>

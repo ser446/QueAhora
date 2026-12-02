@@ -107,11 +107,11 @@ export default function App(){
   <div className="content">
    {scr.n==="home"&&<Home go={go} user={user} entries={entries} points={points} nRead={read.length} q={q} setQ={setQ}/>}
    {scr.n==="library"&&user&&(isConfigured
-    ? <CatalogLibrary key={user.id} userId={user.id} go={go} filter={scr.f||"pendiente"} initialReadQuery={scr.readQuery}/>
+    ? <CatalogLibrary key={user.id} userId={user.id} go={go} filter={scr.f||"pendiente"} initialReadQuery={scr.readQuery} carriedCover={scr.carriedCover}/>
     : <Library go={go} entries={entries} nextStatus={nextStatus} filter={scr.f||"Leyendo"}/>)}
    {scr.n==="importLibrary"&&user&&isConfigured&&<ImportLibrary key={user.id} go={go}/>}
-   {scr.n==="search"&&<Search go={go} q={q} setQ={setQ}/>}
-   {scr.n==="catalogBook"&&<CatalogBook key={scr.id} id={scr.id} readingFinishedOn={scr.finishedOn} reviewEntryId={scr.reviewEntryId} openReview={scr.openReview} inLibrary={scr.from === "library"} user={user} onLogin={()=>go("login")} onBack={()=>go(scr.from||"search",scr.from==="library"?{f:scr.libraryFilter,readQuery:scr.readQuery}:{})}/>}
+   {scr.n==="search"&&<Search go={go} q={q} setQ={setQ} userId={user?.id} carriedCover={scr.carriedCover}/>}
+   {scr.n==="catalogBook"&&<CatalogBook key={scr.id} id={scr.id} carriedCover={scr.carriedCover} readingFinishedOn={scr.finishedOn} reviewEntryId={scr.reviewEntryId} openReview={scr.openReview} inLibrary={scr.from === "library"} user={user} onLogin={()=>go("login")} onBack={()=>go(scr.from||"search",scr.from==="library"?{f:scr.libraryFilter,readQuery:scr.readQuery,carriedCover:scr.carriedCover}:{carriedCover:scr.carriedCover})}/>}
    {scr.n==="book"&&<Book id={scr.id} go={go} add={add} entries={entries} user={user}/>}
    {scr.n==="log"&&user&&<Log key={scr.entryId} entry={entries.find(e=>e.id===scr.entryId)} upd={upd} go={go} toast={setToast}/>}
    {scr.n==="add"&&user&&<AddBook addBook={addBook}/>}

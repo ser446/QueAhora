@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {changeCatalogReadingStatus,listCatalogLibrary} from "../db.js";
-import {Cover} from "../ui.jsx";
+import {useCoverFallback} from "../useCoverFallback.js";
+import {Cover,GoogleBooksCredit} from "../ui.jsx";
 
 const labels={pendiente:"Quiero leer",leyendo:"Leyendo",terminado:"Leído",abandonado:"Abandonado"};
 
@@ -15,7 +16,8 @@ const argentinaDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Argentina
 const searchText=value=>value.normalize("NFD").replace(/\p{M}/gu,"")
  .toLocaleLowerCase("es").trim().replace(/\s+/g," ");
 
-export default function CatalogLibrary({userId,go,filter,initialReadQuery=""}){
+export default function CatalogLibrary({userId,go,filter,initialReadQuery="",carriedCover}){
+ const covers=useCoverFallback(userId,carriedCover);
  const [readQuery,setReadQuery]=useState(initialReadQuery);
  const [result,setResult]=useState(null);
  const [saving,setSaving]=useState(false);
@@ -108,11 +110,13 @@ export default function CatalogLibrary({userId,go,filter,initialReadQuery=""}){
    })}>Escribir reseña</button>
    <button className="chip" onClick={()=>setFeedback(null)}>Ahora no</button>
   </div>}
-  {visible.map(entry=><article className="catalog-library-card" key={entry.id}>
+  {visible.map(entry=>{
+   const cover=covers.cover(entry.book.coverUrl);
+   return <article className="catalog-library-card" key={entry.id}>
    <div className="catalog-library-row">
     <button className="catalog-library-book"
-    disabled={saving} onClick={()=>go("catalogBook",{id:entry.book.id,from:"library",libraryFilter:filter,readQuery,finishedOn:entry.finishedOn,reviewEntryId:entry.status==="terminado"?entry.id:null})}>
-    <Cover b={entry.book} cls="mini"/>
+    disabled={saving} onClick={()=>go("catalogBook",{id:entry.book.id,from:"library",libraryFilter:filter,readQuery,carriedCover:covers.handoff(entry.book.coverUrl),finishedOn:entry.finishedOn,reviewEntryId:entry.status==="terminado"?entry.id:null})}>
+    <Cover b={entry.book} cls="mini" url={cover.url} onUnavailable={cover.onUnavailable}/>
     <div><b>{entry.book.t}</b>{entry.book.a&&<div className="muted">{entry.book.a}</div>}
     {entry.format&&<div className="muted">Formato · {entry.format}</div>}</div>
     </button>
@@ -129,6 +133,7 @@ export default function CatalogLibrary({userId,go,filter,initialReadQuery=""}){
       </select>
      : <span className="muted">{labels[entry.status]}</span>}
    </div>
+   {cover.sourceUrl&&<GoogleBooksCredit url={cover.sourceUrl}/>}
    {finishingId===entry.id&&<form onSubmit={event=>{
     event.preventDefault();
     changeStatus(entry,"terminado",finishedOn);
@@ -141,7 +146,7 @@ export default function CatalogLibrary({userId,go,filter,initialReadQuery=""}){
     <button className="chip" type="button" disabled={saving}
      onClick={()=>{setFinishingId(null);setFeedback(null)}}>Cancelar</button>
    </form>}
-  </article>)}
+  </article>})}
   <button className="btn" disabled={saving} onClick={()=>go("search")}>Buscar libros</button>
   <button className="chip" disabled={saving} onClick={()=>go("importLibrary")}>Importar biblioteca</button>
  </>;

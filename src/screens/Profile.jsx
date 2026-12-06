@@ -1,6 +1,6 @@
 import {PTS_LIBRO,PTS_RESENA} from "../data.js";
 
-export default function Profile({user,profile,nRead,nRev,pend,go,points,toast,onLogout}){
+export default function Profile({isAdmin,showAdministration,user,profile,nRead,nRev,pend,go,points,toast,onLogout}){
  const p=profile||{};
  const lugar=[p.localidad,p.provincia,p.pais].filter(Boolean).join(", ");
  return <>
@@ -8,7 +8,7 @@ export default function Profile({user,profile,nRead,nRev,pend,go,points,toast,on
    <div><b>{[p.nombre,p.apellido].filter(Boolean).join(" ")||user.email}</b>
     {p.alias&&<div className="muted">@{p.alias}</div>}
     {lugar&&<div className="muted">{lugar}</div>}
-    {p.role==="admin"&&<span className="chip" style={{cursor:"default"}}>Administrador</span>}</div></div>
+    {isAdmin&&<span className="chip" style={{cursor:"default"}}>Administrador</span>}</div></div>
   <div className="section">Mi actividad</div>
   <div className="row"><div className="stat"><strong>{nRead}</strong><span className="muted">Libros leídos</span></div><div className="stat"><strong>{nRev}</strong><span className="muted">Reseñas</span></div></div>
   <div className="section">Mis puntos</div>
@@ -17,6 +17,7 @@ export default function Profile({user,profile,nRead,nRev,pend,go,points,toast,on
   <div className="section">Mi cuenta</div>
   <button className="item" onClick={()=>go("edit")}>Editar perfil y ubicación <span>›</span></button>
   <button className="item" onClick={()=>toast("Próximamente: importar tu biblioteca desde un archivo")}>Importar biblioteca <span className="muted">(próximamente)</span></button>
+  {showAdministration&&<button className="item" onClick={()=>go("admin")}>Administración <span>›</span></button>}
   <button className="item" onClick={onLogout}>Cerrar sesión <span>›</span></button>
  </>;
 }

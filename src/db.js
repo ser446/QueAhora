@@ -19,3 +19,32 @@ import * as real from "./db.supabase.js";
 
 const impl = isConfigured ? real : demo;
 export const {listBooks, addBook, getProfile, saveProfile, aliasAvailable, listEntries, addEntry, saveEntry, listReviews, listPending, moderate} = impl;
+
+export const listFeaturedBooks = isConfigured
+  ? real.listFeaturedBooks
+  : async () => (await demo.listBooks()).slice(0, 2);
+
+export const searchCatalogBooks = real.searchCatalogBooks;
+export const hasAdminAccess = real.hasAdminAccess;
+export const getCatalogBook = real.getCatalogBook;
+export const listCatalogLibrary = real.listCatalogLibrary;
+export const addCatalogBook = real.addCatalogBook;
+export const abandonCatalogReading = real.abandonCatalogReading;
+export const changeCatalogReadingStatus = real.changeCatalogReadingStatus;
+export const getCatalogReview = real.getCatalogReview;
+export const saveCatalogReview = real.saveCatalogReview;
+export const listPublicCatalogReviews = real.listPublicCatalogReviews;
+export const registerLibraryImport = real.registerLibraryImport;
+export const processLatestLibraryImport = real.processLatestLibraryImport;
+export const listLatestLibraryImports = real.listLatestLibraryImports;
+export const listLibraryImportReviewRows = real.listLibraryImportReviewRows;
+export const completeLibraryImportAuthor = real.completeLibraryImportAuthor;
+export const completeLibraryImportDate = real.completeLibraryImportDate;
+
+export const findCoverEditions = real.findCoverEditions;
+export const uploadEditionCover = real.uploadEditionCover;
+export const assignEditionCover = real.assignEditionCover;
+export const findGoogleBooksCover = real.findGoogleBooksCover;
+export const suggestEditionCover = real.suggestEditionCover;
+export const addManualCatalogBook = real.addManualCatalogBook;
+export const findManualEdition = real.findManualEdition;

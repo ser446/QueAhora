@@ -63,10 +63,15 @@ export default function App(){
  useEffect(()=>{
   if(!user){setProfile(null);setEntries([]);return}
   let on=true;
-  Promise.all([db.getProfile(user.id),db.listEntries(user.id)]).then(([p,es])=>{
-   if(!on)return;setProfile(p||{});setEntries(es);
-   if(!p||!p.alias)setScr({n:"edit",notice:"Completá tu perfil para seguir."});
+  setProfile(null);
+  db.getProfile(user.id).then(p=>{
+   if(!on)return;
+   setProfile(p||{});
+   if(!p?.alias||(isConfigured&&(!p.nombre||!p.apellido||!p.localidad_id))){
+    setScr(current=>current.n==="login"?current:{n:"edit",notice:"Completá tu perfil para seguir."});
+   }
   }).catch(e=>{if(on)fail(e)});
+  db.listEntries(user.id).then(es=>{if(on)setEntries(es)}).catch(e=>{if(on)fail(e)});
   return()=>{on=false};
  },[user?.id]);
  useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(""),2600);return()=>clearTimeout(t)},[toast]);

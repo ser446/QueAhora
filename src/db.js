@@ -48,3 +48,5 @@ export const findGoogleBooksCover = real.findGoogleBooksCover;
 export const suggestEditionCover = real.suggestEditionCover;
 export const addManualCatalogBook = real.addManualCatalogBook;
 export const findManualEdition = real.findManualEdition;
+
+export const listProfileLocations = real.listProfileLocations;

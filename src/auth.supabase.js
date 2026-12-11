@@ -23,8 +23,7 @@ export function onAuthChange(cb) {
   return () => data.subscription.unsubscribe();
 }
 
-// Los datos del perfil viajan como metadata; el trigger handle_new_user (supabase/schema.sql)
-// crea la fila en la tabla "profiles", incluso si todavía falta confirmar el correo.
+// El trigger queahora_crear_usuario crea el perfil antes de confirmar el correo.
 export async function register({email, password, profile}) {
   const {data, error} = await supabase.auth.signUp({
     email: email.trim(), password,

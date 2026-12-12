@@ -5,6 +5,7 @@ import * as db from "./db.js";
 import Auth from "./screens/Auth.jsx";
 import ProfileForm from "./screens/ProfileForm.jsx";
 import Home from "./screens/Home.jsx";
+import Welcome from "./screens/Welcome.jsx";
 import Library from "./screens/Library.jsx";
 import ImportLibrary from "./screens/ImportLibrary.jsx";
 import CatalogLibrary from "./screens/CatalogLibrary.jsx";
@@ -46,8 +47,13 @@ export default function App(){
   const off=auth.onAuthChange((ev,u)=>{if(!on)return;if(ev==="PASSWORD_RECOVERY"){setRecovery(true);setScr({n:"login"})}setUser(u)});
   return()=>{on=false;off()};
  },[]);
- // Catálogo (visible también para invitados)
- useEffect(()=>{db.listBooks().then(setBooks).catch(fail)},[]);
+ // La bienvenida pública usa recomendaciones editoriales.
+ useEffect(()=>{
+  if(isConfigured&&!user?.id)return;
+  let active=true;
+  db.listBooks().then(books=>{if(active)setBooks(books)}).catch(error=>{if(active)fail(error)});
+  return()=>{active=false};
+ },[user?.id]);
  // Supabase aplica RLS a la consulta del permiso de la cuenta actual.
  useEffect(()=>{
   setAdminUserId(null);
@@ -103,15 +109,17 @@ export default function App(){
  const nextStatus=async e=>{const s=ST[(ST.indexOf(e.status)+1)%3];try{await upd(e.id,{status:s});say("Ahora: "+s)}catch(x){fail(x)}};
  const addBook=async b=>{try{const nb=await db.addBook(user.id,b);setBooks(bs=>[...bs,nb]);say("Libro cargado");go("book",{id:nb.id})}catch(x){fail(x)}};
 
- const heads={importLibrary:["Importar biblioteca","Goodreads y Bookmory"],catalogBook:["Ficha del libro",""],home:["¿Qué leemos hoy?","Descubrí tu próxima historia"],library:["Mi biblioteca","Organizá tus lecturas"],search:["Buscar","Título, autor o ISBN"],book:["Ficha del libro","Conocé la historia y las opiniones"],log:["Registrar lectura","Guardá tu experiencia"],add:["Cargar un libro","Sumalo al catálogo compartido"],admin:["Administración",""],mod:["Moderación","Reseñas pendientes de aprobación"],edit:["Editar perfil","Tus datos personales y tu ubicación"],profile:["Mi perfil","Tu recorrido como lector"],login:["Login","Ingresá a tu cuenta"],register:["Crear usuario","Sumate a QuéAhora?"]}[scr.n]||["QuéAhora?",""];
+ const heads={importLibrary:["Importar biblioteca","Goodreads y Bookmory"],catalogBook:["Ficha del libro",""],home:user?["¿Qué leemos hoy?","Descubrí tu próxima historia"]:["Descubrí tu próxima lectura",""],library:["Mi biblioteca","Organizá tus lecturas"],search:["Buscar","Título, autor o ISBN"],book:["Ficha del libro","Conocé la historia y las opiniones"],log:["Registrar lectura","Guardá tu experiencia"],add:["Cargar un libro","Sumalo al catálogo compartido"],admin:["Administración",""],mod:["Moderación","Reseñas pendientes de aprobación"],edit:["Editar perfil","Tus datos personales y tu ubicación"],profile:["Mi perfil","Tu recorrido como lector"],login:["Login","Ingresá a tu cuenta"],register:["Crear usuario","Sumate a QuéAhora?"]}[scr.n]||["QuéAhora?",""];
  const tab=scr.n==="catalogBook"?(scr.from||"search"):["home","library","search","mod"].includes(scr.n)?scr.n:(scr.n==="book"||scr.n==="add")?"search":["log","importLibrary"].includes(scr.n)?"library":["profile","edit","login","register","admin"].includes(scr.n)?"profile":"home";
- const tabs=[["home","⌂","Inicio"],["library","▤","Biblioteca"],["search","⌕","Buscar"],["profile",user?"◯":"→",user?"Perfil":"Login"],...(canModerateDemo?[["mod","✓","Moderar"]]:[])];
+ const tabs=user?[["home","⌂","Inicio"],["library","▤","Biblioteca"],["search","⌕","Buscar"],["profile",user?"◯":"→",user?"Perfil":"Login"],...(canModerateDemo?[["mod","✓","Moderar"]]:[])]:[["home","⌂","Inicio"],["profile","→","Ingresar"]];
 
  if(!ready)return <div className="phone"><div className="top"><small>QuéAhora? 📚</small><h2>Cargando…</h2></div></div>;
  return <div className="phone">
-  <div className="top"><small>QuéAhora? 📚</small><h2>{heads[0]}</h2><small>{heads[1]}</small></div>
+  <div className="top"><small>QuéAhora? 📚</small><h2>{heads[0]}</h2>{heads[1]&&<small>{heads[1]}</small>}</div>
   <div className="content">
-   {scr.n==="home"&&<Home go={go} user={user} entries={entries} points={points} nRead={read.length} q={q} setQ={setQ}/>}
+   {scr.n==="home"&&(user
+    ? <Home go={go} user={user} entries={entries} points={points} nRead={read.length} q={q} setQ={setQ}/>
+    : <Welcome go={go}/>)}
    {scr.n==="library"&&user&&(isConfigured
     ? <CatalogLibrary key={user.id} userId={user.id} go={go} filter={scr.f||"pendiente"} initialReadQuery={scr.readQuery} carriedCover={scr.carriedCover}/>
     : <Library go={go} entries={entries} nextStatus={nextStatus} filter={scr.f||"Leyendo"}/>)}

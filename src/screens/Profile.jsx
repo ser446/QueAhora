@@ -1,5 +1,3 @@
-import {PTS_LIBRO,PTS_RESENA} from "../data.js";
-
 export default function Profile({isAdmin,showAdministration,user,profile,nRead,nRev,pend,go,points,toast,onLogout}){
  const p=profile||{};
  const lugar=[p.localidad,p.provincia,p.pais].filter(Boolean).join(", ");
@@ -12,7 +10,7 @@ export default function Profile({isAdmin,showAdministration,user,profile,nRead,n
   <div className="section">Mi actividad</div>
   <div className="row"><div className="stat"><strong>{nRead}</strong><span className="muted">Libros leídos</span></div><div className="stat"><strong>{nRev}</strong><span className="muted">Reseñas</span></div></div>
   <div className="section">Mis puntos</div>
-  <div className="stat" style={{textAlign:"left"}}><strong>{points} ✦</strong><div className="muted">Puntos acumulados</div><p className="note">Ganás {PTS_LIBRO} puntos por cada libro leído y {PTS_RESENA} por cada reseña aprobada. Los canjes se habilitarán con comercios participantes.</p></div>
+  <div className="stat" style={{textAlign:"left"}}><strong>{points} ✦</strong><div className="muted">Puntos acumulados</div><p className="note">Podés ganar 2 puntos por lectura terminada y 5 por reseña. Los canjes se habilitarán con comercios participantes.</p></div>
   {pend>0&&<p className="note" style={{marginTop:12}}>Tenés {pend} {pend===1?"reseña":"reseñas"} en revisión. Suman puntos cuando se aprueban.</p>}
   <div className="section">Mi cuenta</div>
   <button className="item" onClick={()=>go("edit")}>Editar perfil y ubicación <span>›</span></button>

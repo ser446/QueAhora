@@ -208,6 +208,12 @@ export async function addBook(userId, b) {
   return toBook(data);
 }
 
+export async function getReaderActivity() {
+  const {data, error} = await supabase.rpc("obtener_mi_actividad_lectora").single();
+  if (error) fail(error, "No pudimos cargar tu actividad lectora.");
+  return data;
+}
+
 // ---- Perfiles
 const profileColumns = "nombre,apellido,alias,pais_id,provincia_id,localidad_id,pais:paises(nombre),provincia:provincias(nombre),localidad:localidades(nombre)";
 

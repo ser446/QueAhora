@@ -32,6 +32,7 @@ export default function App(){
  const [scr,setScr]=useState({n:"home"});
  const [books,setBooks]=useState([]);
  const [entries,setEntries]=useState([]);
+ const [activity,setActivity]=useState(null);
  const [toast,setToast]=useState("");
  const [q,setQ]=useState("");
  setCatalog(books);
@@ -77,9 +78,20 @@ export default function App(){
     setScr(current=>current.n==="login"?current:{n:"edit",notice:"Completá tu perfil para seguir."});
    }
   }).catch(e=>{if(on)fail(e)});
-  db.listEntries(user.id).then(es=>{if(on)setEntries(es)}).catch(e=>{if(on)fail(e)});
+  if(!isConfigured)db.listEntries(user.id).then(es=>{if(on)setEntries(es)}).catch(e=>{if(on)fail(e)});
   return()=>{on=false};
  },[user?.id]);
+ useEffect(()=>{
+  const userId=user?.id;
+  if(!isConfigured||!userId||(scr.n!=="home"&&scr.n!=="profile"))return;
+  let active=true;
+  db.getReaderActivity().then(counts=>{
+   if(active)setActivity({userId,screen:scr.n,...counts});
+  }).catch(error=>{
+   if(active){setActivity(null);fail(error)}
+  });
+  return()=>{active=false};
+ },[user?.id,scr.n]);
  useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(""),2600);return()=>clearTimeout(t)},[toast]);
 
  const go=(n,p={})=>{
@@ -93,6 +105,9 @@ export default function App(){
  const read=entries.filter(e=>e.status==="Leído");
  const revs=entries.filter(e=>e.rs==="approved");
  const pend=entries.filter(e=>e.rs==="pending");
+ const currentActivity=activity?.userId===user?.id&&activity?.screen===scr.n?activity:null;
+ const nRead=isConfigured?(currentActivity?.libros_leidos??"—"):read.length;
+ const nRev=isConfigured?(currentActivity?.resenas??"—"):revs.length;
  const points=read.length*PTS_LIBRO+revs.length*PTS_RESENA;
 
  const add=async bookId=>{
@@ -118,7 +133,7 @@ export default function App(){
   <div className="top"><small>QuéAhora? 📚</small><h2>{heads[0]}</h2>{heads[1]&&<small>{heads[1]}</small>}</div>
   <div className="content">
    {scr.n==="home"&&(user
-    ? <Home go={go} user={user} entries={entries} points={points} nRead={read.length} q={q} setQ={setQ}/>
+    ? <Home go={go} user={user} entries={entries} points={points} nRead={nRead} q={q} setQ={setQ}/>
     : <Welcome go={go}/>)}
    {scr.n==="library"&&user&&(isConfigured
     ? <CatalogLibrary key={user.id} userId={user.id} go={go} filter={scr.f||"pendiente"} initialReadQuery={scr.readQuery} carriedCover={scr.carriedCover}/>
@@ -142,7 +157,7 @@ export default function App(){
      onRegistered={u=>{if(u){setUser(u);setScr({n:"home"})}else setScr({n:"login",notice:"Te enviamos un correo para confirmar tu cuenta. Confirmala y luego ingresá."})}}/>}
    {scr.n==="edit"&&user&&(profile?<ProfileForm key={scr.notice||"edit"} mode="edit" user={user} profile={profile} notice={scr.notice}
      onSaved={p=>{setProfile(p);say("Perfil guardado");setScr({n:"profile"})}}/>:<p className="note">Cargando tu perfil…</p>)}
-   {scr.n==="profile"&&user&&<Profile isAdmin={isAdmin||canModerateDemo} showAdministration={isAdmin} user={user} profile={profile} nRead={read.length} nRev={revs.length} pend={pend.length} go={go} points={points} toast={setToast} onLogout={logout}/>}
+   {scr.n==="profile"&&user&&<Profile isAdmin={isAdmin||canModerateDemo} showAdministration={isAdmin} user={user} profile={profile} nRead={nRead} nRev={nRev} pend={pend.length} go={go} points={points} toast={setToast} onLogout={logout}/>}
   </div>
   {toast&&<div className="toast" role="status">{toast}</div>}
   <nav className="nav">{tabs.map(([k,i,l])=><button key={k} className={tab===k?"on":""} onClick={()=>go(k)}><i>{i}</i>{l}</button>)}</nav>

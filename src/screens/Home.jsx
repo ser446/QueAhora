@@ -1,3 +1,4 @@
+import PointsBalance from "./PointsBalance.jsx";
 import {useEffect,useState} from "react";
 import {listCatalogLibrary,listFeaturedBooks} from "../db.js";
 import {isConfigured} from "../supabase.js";
@@ -57,7 +58,7 @@ export default function Home({go,user,entries,points,nRead,q,setQ}){
    {isConfigured?<CatalogCurrentReading key={user.id} userId={user.id} go={go}/>:cur?<div className="listbook"><Cover b={bk(cur.bookId)} cls="mini"/><div><b>{bk(cur.bookId).t}</b><div className="muted">Leyendo · formato {cur.formats.join(", ").toLowerCase()}</div><button className="chip" onClick={()=>go("library")}>Ver mi biblioteca</button></div></div>
     :<p className="note">Todavía no empezaste ningún libro. Elegí uno en Buscar.</p>}
    <div className="section">Tus puntos</div>
-   <div className="row"><div className="stat"><strong>{points}</strong><span className="muted">Puntos acumulados</span></div><div className="stat"><strong>{nRead}</strong><span className="muted">Libros leídos</span></div></div>
+   <div className="row"><div className="stat"><PointsBalance key={user.id} userId={user.id} demoPoints={points}/><span className="muted">Puntos acumulados</span></div><div className="stat"><strong>{nRead}</strong><span className="muted">Libros leídos</span></div></div>
   </>
  </>;
 }

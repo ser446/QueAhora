@@ -11,7 +11,8 @@ const toBook = r => ({id: r.id, t: r.title, a: r.author, p: r.pages || 0, g: r.g
   r: r.avg_rating ? Number(r.avg_rating) : 0, c: coverIdx(r.id)});
 const toProfile = r => r ? ({nombre: r.nombre || "", apellido: r.apellido || "", alias: r.alias || "", pais: r.pais?.nombre || "",
   provincia: r.provincia?.nombre || "", localidad: r.localidad?.nombre || "",
-  pais_id: r.pais_id, provincia_id: r.provincia_id, localidad_id: r.localidad_id}) : null;
+  pais_id: r.pais_id, provincia_id: r.provincia_id, localidad_id: r.localidad_id,
+  cumple_dia: r.cumple_dia, cumple_mes: r.cumple_mes}) : null;
 const toEntry = (e, rv) => ({id: e.id, bookId: e.book_id, status: e.status, formats: e.formats || ["Físico"], date: e.finished_on || "",
   rating: e.rating || 0, review: rv ? rv.body : "", rs: rv ? rv.status : "none", reason: rv ? rv.reject_reason || "" : ""});
 
@@ -215,7 +216,7 @@ export async function getReaderActivity() {
 }
 
 // ---- Perfiles
-const profileColumns = "nombre,apellido,alias,pais_id,provincia_id,localidad_id,pais:paises(nombre),provincia:provincias(nombre),localidad:localidades(nombre)";
+const profileColumns = "nombre,apellido,alias,cumple_dia,cumple_mes,pais_id,provincia_id,localidad_id,pais:paises(nombre),provincia:provincias(nombre),localidad:localidades(nombre)";
 
 export async function getProfile(userId) {
   const {data, error} = await supabase.from("usuarios").select(profileColumns).eq("id", userId).maybeSingle();
@@ -228,6 +229,7 @@ export async function saveProfile(userId, f) {
     .upsert({
       id: userId, nombre: f.nombre, apellido: f.apellido, alias: f.alias,
       pais_id: f.pais_id, provincia_id: f.provincia_id, localidad_id: f.localidad_id,
+      cumple_dia: f.cumple_dia, cumple_mes: f.cumple_mes,
     }, {onConflict: "id", defaultToNull: false})
     .select(profileColumns).single();
   if (error) fail(error, "No pudimos guardar tu perfil.");

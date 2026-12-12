@@ -3,6 +3,8 @@ import * as auth from "../auth.js";
 import * as db from "../db.js";
 import {isConfigured} from "../supabase.js";
 
+const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const DIAS_POR_MES = [31,29,31,30,31,30,31,31,30,31,30,31];
 const PAISES = ["Argentina","Bolivia","Brasil","Chile","Colombia","Ecuador","España","México","Paraguay","Perú","Uruguay","Venezuela"];
 const ALIAS = /^[A-Za-z0-9._-]{3,20}$/;
 const okEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
@@ -58,6 +60,13 @@ export default function ProfileForm({mode,user,profile,notice="",onRegistered,on
    v.provincia_id=Number(v.provincia_id);
    v.localidad_id=Number(v.localidad_id);
   }
+  const dia=Number(f.cumple_dia)||null;
+  const mes=Number(f.cumple_mes)||null;
+  if((dia||mes)&&(!dia||!mes||dia<1||!(dia<=DIAS_POR_MES[mes-1]))){
+   return setErr("Elegí un día y mes de cumpleaños válidos, o dejá ambos vacíos.");
+  }
+  v.cumple_dia=dia;
+  v.cumple_mes=mes;
   if(!ALIAS.test(v.alias))return setErr("El alias debe tener entre 3 y 20 caracteres: letras, números, punto, guion o guion bajo.");
   if(!edit){
    if(!okEmail(acc.email))return setErr("Ingresá un correo válido.");
@@ -92,6 +101,22 @@ export default function ProfileForm({mode,user,profile,notice="",onRegistered,on
    <LocationSelect label="Localidad" value={f.localidad_id} country={f.pais_id||""}
     province={f.provincia_id||""} enabled={Boolean(f.provincia_id)} onError={setErr} onChange={set("localidad_id")}/>
   </fieldset>:<datalist id="paises">{PAISES.map(p=><option key={p} value={p}/>)}</datalist>}
+  <fieldset disabled={busy}>
+   <legend>Cumpleaños (opcional)</legend>
+   <label>Día
+    <select className="field" value={f.cumple_dia??""} onChange={set("cumple_dia")}>
+     <option value="">Sin indicar</option>
+     {Array.from({length:31},(_,index)=>index+1).map(dia=><option key={dia} value={dia}>{dia}</option>)}
+    </select>
+   </label>
+   <label>Mes
+    <select className="field" value={f.cumple_mes??""} onChange={set("cumple_mes")}>
+     <option value="">Sin indicar</option>
+     {MESES.map((mes,index)=><option key={mes} value={index+1}>{mes}</option>)}
+    </select>
+   </label>
+   <p className="note">Solo vos podés ver este dato en tu perfil.</p>
+  </fieldset>
   {isConfigured&&<p className="note">Tu nombre y apellido quedan en tu perfil privado. Otros lectores ven tu alias.</p>}
   {!edit&&<>
    <div className="label">Correo electrónico (tu usuario para ingresar)</div>

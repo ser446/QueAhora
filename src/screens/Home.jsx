@@ -1,3 +1,4 @@
+import DailyTrivia from "./DailyTrivia.jsx";
 import PointsBalance from "./PointsBalance.jsx";
 import {useEffect,useState} from "react";
 import {listCatalogLibrary,listFeaturedBooks} from "../db.js";
@@ -31,6 +32,7 @@ function CatalogCurrentReading({userId,go}){
 }
 
 export default function Home({go,user,entries,points,nRead,q,setQ}){
+ const [pointsRevision,setPointsRevision]=useState(0);
  const [catalog,setCatalog]=useState({books:[],loading:true,error:false});
  useEffect(()=>{
   let active=true;
@@ -57,8 +59,9 @@ export default function Home({go,user,entries,points,nRead,q,setQ}){
    <div className="section">Tu lectura actual</div>
    {isConfigured?<CatalogCurrentReading key={user.id} userId={user.id} go={go}/>:cur?<div className="listbook"><Cover b={bk(cur.bookId)} cls="mini"/><div><b>{bk(cur.bookId).t}</b><div className="muted">Leyendo · formato {cur.formats.join(", ").toLowerCase()}</div><button className="chip" onClick={()=>go("library")}>Ver mi biblioteca</button></div></div>
     :<p className="note">Todavía no empezaste ningún libro. Elegí uno en Buscar.</p>}
+   {isConfigured&&<DailyTrivia key={user.id} onAnswered={()=>setPointsRevision(value=>value+1)}/>}
    <div className="section">Tus puntos</div>
-   <div className="row"><div className="stat"><PointsBalance key={user.id} userId={user.id} demoPoints={points}/><span className="muted">Puntos acumulados</span></div><div className="stat"><strong>{nRead}</strong><span className="muted">Libros leídos</span></div></div>
+   <div className="row"><div className="stat"><PointsBalance key={user.id+":"+pointsRevision} userId={user.id} demoPoints={points}/><span className="muted">Puntos acumulados</span></div><div className="stat"><strong>{nRead}</strong><span className="muted">Libros leídos</span></div></div>
   </>
  </>;
 }

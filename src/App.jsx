@@ -19,6 +19,7 @@ import Profile from "./screens/Profile.jsx";
 import AddBook from "./screens/AddBook.jsx";
 import AdminWelcome from "./screens/AdminWelcome.jsx";
 import AdminCovers from "./screens/AdminCovers.jsx";
+import AdminCoverSuggestions from "./screens/AdminCoverSuggestions.jsx";
 import Moderation from "./screens/Moderation.jsx";
 
 // Pantallas que requieren haber ingresado (si no, se muestra Login)
@@ -148,6 +149,7 @@ export default function App(){
    {scr.n==="add"&&!user&&<button className="btn" onClick={()=>go("login")}>Ingresá para cargar un libro</button>}
    {scr.n==="admin"&&isAdmin&&<>
     <AdminWelcome key={"welcome-"+user.id}/>
+    <AdminCoverSuggestions key={"covers-"+user.id} userId={user.id}/>
     <AdminCovers key={user.id} userId={user.id}/>
     <button className="item" onClick={()=>go("profile")}>Volver a mi perfil <span>›</span></button>
    </>}

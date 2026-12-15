@@ -1,5 +1,6 @@
+import {isConfigured} from "../supabase.js";
 import PointsBalance from "./PointsBalance.jsx";
-export default function Profile({isAdmin,showAdministration,user,profile,nRead,nRev,pend,go,points,toast,onLogout}){
+export default function Profile({isAdmin,showAdministration,user,profile,nRead,nRev,pend,go,points,onLogout}){
  const p=profile||{};
  const lugar=[p.localidad,p.provincia,p.pais].filter(Boolean).join(", ");
  return <>
@@ -15,7 +16,7 @@ export default function Profile({isAdmin,showAdministration,user,profile,nRead,n
   {pend>0&&<p className="note" style={{marginTop:12}}>Tenés {pend} {pend===1?"reseña":"reseñas"} en revisión. Suman puntos cuando se aprueban.</p>}
   <div className="section">Mi cuenta</div>
   <button className="item" onClick={()=>go("edit")}>Editar perfil y ubicación <span>›</span></button>
-  <button className="item" onClick={()=>toast("Próximamente: importar tu biblioteca desde un archivo")}>Importar biblioteca <span className="muted">(próximamente)</span></button>
+  {isConfigured&&<button className="item" onClick={()=>go("importLibrary")}>Importar biblioteca <span>›</span></button>}
   {showAdministration&&<button className="item" onClick={()=>go("admin")}>Administración <span>›</span></button>}
   <button className="item" onClick={onLogout}>Cerrar sesión <span>›</span></button>
  </>;

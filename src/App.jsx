@@ -18,6 +18,7 @@ import Log from "./screens/Log.jsx";
 import Profile from "./screens/Profile.jsx";
 import AddBook from "./screens/AddBook.jsx";
 import AdminWelcome from "./screens/AdminWelcome.jsx";
+import AdminEditorialBook from "./screens/AdminEditorialBook.jsx";
 import AdminCovers from "./screens/AdminCovers.jsx";
 import AdminCoverSuggestions from "./screens/AdminCoverSuggestions.jsx";
 import Moderation from "./screens/Moderation.jsx";
@@ -148,6 +149,7 @@ export default function App(){
    {scr.n==="add"&&user&&(isConfigured?<ManualCatalogBook go={go}/>:<AddBook addBook={addBook}/>)}
    {scr.n==="add"&&!user&&<button className="btn" onClick={()=>go("login")}>Ingresá para cargar un libro</button>}
    {scr.n==="admin"&&isAdmin&&<>
+    <AdminEditorialBook key={"editorial-"+user.id} userId={user.id}/>
     <AdminWelcome key={"welcome-"+user.id}/>
     <AdminCoverSuggestions key={"covers-"+user.id} userId={user.id}/>
     <AdminCovers key={user.id} userId={user.id}/>

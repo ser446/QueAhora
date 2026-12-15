@@ -1,7 +1,17 @@
 import {useEffect,useRef,useState} from "react";
 import {changeCatalogReadingStatus,listCatalogLibrary} from "../db.js";
+import {supabase} from "../supabase.js";
 import {useCoverFallback} from "../useCoverFallback.js";
 import {Cover,GoogleBooksCredit} from "../ui.jsx";
+
+async function loadOwnCovers(){
+ const {data,error}=await supabase.rpc("listar_mis_portadas_sugeridas");
+ if(error||!data?.length)return {};
+ const {data: signed}=await supabase.storage.from("portadas-sugeridas")
+  .createSignedUrls(data.map(cover=>cover.ruta),900);
+ const urls=new Map(signed?.map(cover=>[cover.path,cover.signedUrl]));
+ return Object.fromEntries(data.map(cover=>[cover.biblioteca_id,urls.get(cover.ruta)]));
+}
 
 const labels={pendiente:"Quiero leer",leyendo:"Leyendo",terminado:"Leído",abandonado:"Abandonado"};
 
@@ -70,6 +80,13 @@ export default function CatalogLibrary({userId,go,filter,initialReadQuery="",car
   changeStatus(entry,status);
  };
 
+ const [ownCovers,setOwnCovers]=useState({});
+ useEffect(()=>{
+  let active=true;
+  loadOwnCovers().then(covers=>{if(active)setOwnCovers(covers)}).catch(()=>{});
+  return()=>{active=false};
+ },[userId]);
+
  useEffect(()=>{
   let active=true;
   mounted.current=true;
@@ -111,12 +128,13 @@ export default function CatalogLibrary({userId,go,filter,initialReadQuery="",car
    <button className="chip" onClick={()=>setFeedback(null)}>Ahora no</button>
   </div>}
   {visible.map(entry=>{
+   const privateCover=ownCovers[entry.id];
    const cover=covers.cover(entry.book.coverUrl);
    return <article className="catalog-library-card" key={entry.id}>
    <div className="catalog-library-row">
     <button className="catalog-library-book"
     disabled={saving} onClick={()=>go("catalogBook",{id:entry.book.id,from:"library",libraryFilter:filter,readQuery,carriedCover:covers.handoff(entry.book.coverUrl),finishedOn:entry.finishedOn,reviewEntryId:entry.status==="terminado"?entry.id:null})}>
-    <Cover b={entry.book} cls="mini" url={cover.url} onUnavailable={cover.onUnavailable}/>
+    <Cover b={entry.book} cls="mini" url={privateCover||cover.url} onUnavailable={privateCover?()=>setOwnCovers(current=>({...current,[entry.id]:null})):cover.onUnavailable}/>
     <div><b>{entry.book.t}</b>{entry.book.a&&<div className="muted">{entry.book.a}</div>}
     {entry.format&&<div className="muted">Formato · {entry.format}</div>}</div>
     </button>
@@ -133,7 +151,7 @@ export default function CatalogLibrary({userId,go,filter,initialReadQuery="",car
       </select>
      : <span className="muted">{labels[entry.status]}</span>}
    </div>
-   {cover.sourceUrl&&<GoogleBooksCredit url={cover.sourceUrl}/>}
+   {!privateCover&&cover.sourceUrl&&<GoogleBooksCredit url={cover.sourceUrl}/>}
    {finishingId===entry.id&&<form onSubmit={event=>{
     event.preventDefault();
     changeStatus(entry,"terminado",finishedOn);

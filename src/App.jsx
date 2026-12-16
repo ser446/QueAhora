@@ -18,6 +18,7 @@ import Log from "./screens/Log.jsx";
 import Profile from "./screens/Profile.jsx";
 import AddBook from "./screens/AddBook.jsx";
 import AdminTrivia from "./screens/AdminTrivia.jsx";
+import AdminManualSubmissions from "./screens/AdminManualSubmissions.jsx";
 import AdminWelcome from "./screens/AdminWelcome.jsx";
 import AdminEditorialBook from "./screens/AdminEditorialBook.jsx";
 import AdminCovers from "./screens/AdminCovers.jsx";
@@ -152,6 +153,7 @@ export default function App(){
    {scr.n==="admin"&&isAdmin&&<>
     <AdminEditorialBook key={"editorial-"+user.id} userId={user.id}/>
     <AdminTrivia key={"trivia-"+user.id}/>
+    <AdminManualSubmissions key={"manual-"+user.id}/>
     <AdminWelcome key={"welcome-"+user.id}/>
     <AdminCoverSuggestions key={"covers-"+user.id} userId={user.id}/>
     <AdminCovers key={user.id} userId={user.id}/>

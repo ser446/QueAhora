@@ -25,9 +25,11 @@ export function onAuthChange(cb) {
 
 // El trigger queahora_crear_usuario crea el perfil antes de confirmar el correo.
 export async function register({email, password, profile}) {
+  const referral = new URLSearchParams(location.search).get("referido");
+  const metadata = referral ? {...profile, codigo_referido: referral} : {...profile};
   const {data, error} = await supabase.auth.signUp({
     email: email.trim(), password,
-    options: {data: {...profile}, emailRedirectTo: back()}
+    options: {data: metadata, emailRedirectTo: back()}
   });
   if (error) throw new Error(msg(error));
   return toUser(data.session?.user); // null = falta confirmar el correo

@@ -34,7 +34,7 @@ export default function AdminManualSubmissions(){
   }
  }
 
- return <details>
+ return <details id="admin-altas-pendientes">
   <summary className="section">Altas manuales pendientes</summary>
   {!items&&!notice&&<p className="note" role="status">Cargando altas…</p>}
   {notice&&<p className="note" role={notice.error?"alert":"status"}>{notice.error||notice.message}</p>}

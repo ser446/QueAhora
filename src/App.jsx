@@ -1,3 +1,4 @@
+import AdminOverview from "./screens/AdminOverview.jsx";
 import {useState,useEffect} from "react";
 import {setCatalog,ST,PTS_LIBRO,PTS_RESENA} from "./data.js";
 import * as auth from "./auth.js";
@@ -153,6 +154,7 @@ export default function App(){
    {scr.n==="add"&&!user&&<button className="btn" onClick={()=>go("login")}>Ingresá para cargar un libro</button>}
    {scr.n==="admin"&&isAdmin&&<>
     <AdminEditorialBook key={"editorial-"+user.id} userId={user.id}/>
+    <AdminOverview key={user.id}/>
     <AdminEditEdition key={"edition-"+user.id}/>
     <AdminTrivia key={"trivia-"+user.id}/>
     <AdminManualSubmissions key={"manual-"+user.id}/>

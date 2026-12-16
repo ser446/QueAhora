@@ -47,6 +47,10 @@ function catalogQuery(columns = catalogColumns) {
   return supabase.from("obras").select(columns);
 }
 
+function publicCatalogQuery(columns) {
+  return catalogQuery(columns).or("alta_manual.eq.false,estado_verificacion.eq.verificada");
+}
+
 function coverUrl(path) {
   return path ? supabase.storage.from("tapas-libros").getPublicUrl(path).data.publicUrl : null;
 }
@@ -67,6 +71,7 @@ async function withCatalogCovers(books, requestedIsbn) {
   const {data, error} = await supabase.from("ediciones")
     .select("id, obra_id, tapa_ruta, isbn_13, isbn_10, estado_verificacion")
     .in("obra_id", books.map(book => book.id))
+    .or("alta_manual.eq.false,estado_verificacion.eq.verificada")
     .order("id");
   if (error) return books;
 
@@ -90,7 +95,7 @@ async function withCatalogCovers(books, requestedIsbn) {
 }
 
 export async function listFeaturedBooks() {
-  const {data, error} = await catalogQuery()
+  const {data, error} = await publicCatalogQuery()
     .order("creado_en", {ascending: false})
     .order("id")
     .limit(2);
@@ -105,16 +110,18 @@ export async function searchCatalogBooks(query) {
   const pattern = "%" + term.replace(/[\\%_]/g, "\\$&").replaceAll("*", "\\%") + "%";
   const isbn = term.replace(/[\s-]/g, "").toUpperCase();
   const queries = [
-    catalogQuery().ilike("titulo", pattern),
-    catalogQuery(catalogColumns + ", coincidencias:obras_autores!inner(autores!inner(nombre))")
+    publicCatalogQuery().ilike("titulo", pattern),
+    publicCatalogQuery(catalogColumns + ", coincidencias:obras_autores!inner(autores!inner(nombre))")
       .ilike("coincidencias.autores.nombre", pattern),
   ];
   if (/^[0-9]{13}$/.test(isbn)) {
-    queries.push(catalogQuery(catalogColumns + ", coincidencias:ediciones!inner(isbn_13)")
-      .eq("coincidencias.isbn_13", isbn));
+    queries.push(publicCatalogQuery(catalogColumns + ", coincidencias:ediciones!inner(isbn_13)")
+      .eq("coincidencias.isbn_13", isbn)
+      .or("alta_manual.eq.false,estado_verificacion.eq.verificada", {referencedTable: "coincidencias"}));
   } else if (/^[0-9]{9}[0-9X]$/.test(isbn)) {
-    queries.push(catalogQuery(catalogColumns + ", coincidencias:ediciones!inner(isbn_10)")
-      .eq("coincidencias.isbn_10", isbn));
+    queries.push(publicCatalogQuery(catalogColumns + ", coincidencias:ediciones!inner(isbn_10)")
+      .eq("coincidencias.isbn_10", isbn)
+      .or("alta_manual.eq.false,estado_verificacion.eq.verificada", {referencedTable: "coincidencias"}));
   }
 
   const results = await Promise.all(queries.map(request =>

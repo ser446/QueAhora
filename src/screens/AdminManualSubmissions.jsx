@@ -17,18 +17,18 @@ export default function AdminManualSubmissions(){
   return()=>{active=false};
  },[]);
 
- async function approve(item){
+ async function decide(item,approve){
   if(saving)return;
   setSaving(true);
   setNotice(null);
   try{
-   const {error}=await supabase.rpc("aprobar_alta_manual",{p_edicion_id:item.edicion_id});
+   const {error}=await supabase.rpc(approve?"aprobar_alta_manual":"rechazar_alta_manual",{p_edicion_id:item.edicion_id});
    if(error)throw error;
    setItems(current=>current.filter(entry=>entry.edicion_id!==item.edicion_id));
    setSelected(null);
-   setNotice({message:"El libro se publicó en el catálogo."});
+   setNotice({message:approve?"El libro se publicó en el catálogo.":"Alta rechazada. El libro sigue en la biblioteca privada."});
   }catch(error){
-   setNotice({error:error.message||"No pudimos aprobar el alta."});
+   setNotice({error:error.message||"No pudimos guardar la decisión."});
   }finally{
    setSaving(false);
   }
@@ -44,15 +44,18 @@ export default function AdminManualSubmissions(){
     <strong>{item.titulo}</strong>
     {item.autoria&&<div>{item.autoria}</div>}
     <div className="muted">{[item.formato,item.isbn?"ISBN "+item.isbn:"Sin ISBN"].filter(Boolean).join(" · ")}</div>
-    {selected===item.edicion_id?<>
-     <p className="note">El libro quedará disponible en Buscar.</p>
-     <button className="chip" type="button" disabled={saving} onClick={()=>approve(item)}>
-      {saving?"Publicando…":"Confirmar publicación"}
+    {selected?.id===item.edicion_id?<>
+     <p className="note">{selected.approve?"El libro quedará disponible en Buscar.":"El libro seguirá en la biblioteca privada de quien lo cargó."}</p>
+     <button className="chip" type="button" disabled={saving} onClick={()=>decide(item,selected.approve)}>
+      {saving?"Guardando…":selected.approve?"Confirmar publicación":"Confirmar rechazo"}
      </button>
      <button className="chip" type="button" disabled={saving} onClick={()=>setSelected(null)}>Cancelar</button>
-    </>:<button className="chip" type="button" disabled={saving} onClick={()=>setSelected(item.edicion_id)}>
-     Aprobar alta
-    </button>}
+    </>:<>
+     <button className="chip" type="button" disabled={saving}
+      onClick={()=>setSelected({id:item.edicion_id,approve:true})}>Aprobar alta</button>
+     <button className="chip" type="button" disabled={saving}
+      onClick={()=>setSelected({id:item.edicion_id,approve:false})}>Rechazar alta</button>
+    </>}
    </div>
   </article>)}
  </details>;

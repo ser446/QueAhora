@@ -17,6 +17,7 @@ import CatalogBook from "./screens/CatalogBook.jsx";
 import Log from "./screens/Log.jsx";
 import Profile from "./screens/Profile.jsx";
 import AddBook from "./screens/AddBook.jsx";
+import AdminEditEdition from "./screens/AdminEditEdition.jsx";
 import AdminTrivia from "./screens/AdminTrivia.jsx";
 import AdminManualSubmissions from "./screens/AdminManualSubmissions.jsx";
 import AdminWelcome from "./screens/AdminWelcome.jsx";
@@ -152,6 +153,7 @@ export default function App(){
    {scr.n==="add"&&!user&&<button className="btn" onClick={()=>go("login")}>Ingresá para cargar un libro</button>}
    {scr.n==="admin"&&isAdmin&&<>
     <AdminEditorialBook key={"editorial-"+user.id} userId={user.id}/>
+    <AdminEditEdition key={"edition-"+user.id}/>
     <AdminTrivia key={"trivia-"+user.id}/>
     <AdminManualSubmissions key={"manual-"+user.id}/>
     <AdminWelcome key={"welcome-"+user.id}/>

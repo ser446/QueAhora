@@ -1,3 +1,4 @@
+import PointsHistory from "./PointsHistory.jsx";
 import ReferralLink from "./ReferralLink.jsx";
 import {isConfigured} from "../supabase.js";
 import PointsBalance from "./PointsBalance.jsx";
@@ -14,6 +15,7 @@ export default function Profile({isAdmin,showAdministration,user,profile,nRead,n
   <div className="row"><div className="stat"><strong>{nRead}</strong><span className="muted">Libros leídos</span></div><div className="stat"><strong>{nRev}</strong><span className="muted">Reseñas</span></div></div>
   <div className="section">Mis puntos</div>
   <div className="stat" style={{textAlign:"left"}}><PointsBalance key={user.id} userId={user.id} demoPoints={points} suffix=" ✦"/><div className="muted">Puntos acumulados</div><p className="note">Podés ganar 2 puntos por lectura terminada y 5 por reseña. Los canjes se habilitarán con comercios participantes.</p></div>
+  <PointsHistory key={user.id} userId={user.id}/>
   {pend>0&&<p className="note" style={{marginTop:12}}>Tenés {pend} {pend===1?"reseña":"reseñas"} en revisión. Suman puntos cuando se aprueban.</p>}
   <div className="section">Mi cuenta</div>
   <ReferralLink key={user.id}/>

@@ -2,6 +2,7 @@ import {useEffect,useState} from "react";
 import * as auth from "../auth.js";
 import * as db from "../db.js";
 import {isConfigured} from "../supabase.js";
+import AvatarPicker from "./AvatarPicker.jsx";
 
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const DIAS_POR_MES = [31,29,31,30,31,30,31,31,30,31,30,31];
@@ -77,7 +78,7 @@ export default function ProfileForm({mode,user,profile,notice="",onRegistered,on
   try{
    const changed=!edit||v.alias.toLowerCase()!==(profile?.alias||"").toLowerCase();
    if(changed&&!(await db.aliasAvailable(v.alias)))throw new Error("Ese alias ya está en uso. Elegí otro.");
-   if(edit)onSaved(await db.saveProfile(user.id,v));
+   if(edit)onSaved(await db.saveProfile(user.id,{...v,avatar_id:f.avatar_id}));
    else onRegistered(await auth.register({email:acc.email,password:acc.pw,profile:v}));
   }catch(e){setErr(e.message||"Ocurrió un error. Probá de nuevo.");setBusy(false)}
  };
@@ -85,6 +86,8 @@ export default function ProfileForm({mode,user,profile,notice="",onRegistered,on
  return <form onSubmit={submit} noValidate>
   {notice&&<p className="note" style={{color:"var(--teal)",fontWeight:600}} role="status">{notice}</p>}
   {edit&&<p className="note">Cuenta: <b>{user.email}</b></p>}
+  {edit&&<AvatarPicker value={f.avatar_id} disabled={busy}
+   onChange={avatar_id=>setF(current=>({...current,avatar_id}))}/>}
   {!edit&&<p className="note">Completá tus datos para crear tu usuario. El alias es el nombre que verán otros lectores en tus reseñas.</p>}
   {(isConfigured?CAMPOS.slice(0,3):CAMPOS).map(([k,l])=><div key={k}>
    <div className="label">{l}</div>

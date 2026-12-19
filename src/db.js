@@ -25,6 +25,7 @@ export const listFeaturedBooks = isConfigured
   : async () => (await demo.listBooks()).slice(0, 2);
 
 export const searchCatalogBooks = real.searchCatalogBooks;
+export const getReaderActivity = real.getReaderActivity;
 export const hasAdminAccess = real.hasAdminAccess;
 export const getCatalogBook = real.getCatalogBook;
 export const listCatalogLibrary = real.listCatalogLibrary;
@@ -48,3 +49,5 @@ export const findGoogleBooksCover = real.findGoogleBooksCover;
 export const suggestEditionCover = real.suggestEditionCover;
 export const addManualCatalogBook = real.addManualCatalogBook;
 export const findManualEdition = real.findManualEdition;
+
+export const listProfileLocations = real.listProfileLocations;

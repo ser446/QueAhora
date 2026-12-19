@@ -9,8 +9,10 @@ const fail = (e, fallback) => {
 
 const toBook = r => ({id: r.id, t: r.title, a: r.author, p: r.pages || 0, g: r.genre || "Sin género", isbn: r.isbn || "",
   r: r.avg_rating ? Number(r.avg_rating) : 0, c: coverIdx(r.id)});
-const toProfile = r => r ? ({nombre: r.nombre || "", apellido: r.apellido || "", alias: r.alias || "", pais: r.pais || "",
-  provincia: r.provincia || "", localidad: r.localidad || "", role: r.role || "user"}) : null;
+const toProfile = r => r ? ({nombre: r.nombre || "", apellido: r.apellido || "", alias: r.alias || "", pais: r.pais?.nombre || "",
+  provincia: r.provincia?.nombre || "", localidad: r.localidad?.nombre || "",
+  pais_id: r.pais_id, provincia_id: r.provincia_id, localidad_id: r.localidad_id,
+  cumple_dia: r.cumple_dia, cumple_mes: r.cumple_mes, avatar_id: r.avatar_id}) : null;
 const toEntry = (e, rv) => ({id: e.id, bookId: e.book_id, status: e.status, formats: e.formats || ["Físico"], date: e.finished_on || "",
   rating: e.rating || 0, review: rv ? rv.body : "", rs: rv ? rv.status : "none", reason: rv ? rv.reject_reason || "" : ""});
 
@@ -45,6 +47,10 @@ function catalogQuery(columns = catalogColumns) {
   return supabase.from("obras").select(columns);
 }
 
+function publicCatalogQuery(columns) {
+  return catalogQuery(columns).or("alta_manual.eq.false,estado_verificacion.eq.verificada");
+}
+
 function coverUrl(path) {
   return path ? supabase.storage.from("tapas-libros").getPublicUrl(path).data.publicUrl : null;
 }
@@ -65,6 +71,7 @@ async function withCatalogCovers(books, requestedIsbn) {
   const {data, error} = await supabase.from("ediciones")
     .select("id, obra_id, tapa_ruta, isbn_13, isbn_10, estado_verificacion")
     .in("obra_id", books.map(book => book.id))
+    .or("alta_manual.eq.false,estado_verificacion.eq.verificada")
     .order("id");
   if (error) return books;
 
@@ -88,7 +95,7 @@ async function withCatalogCovers(books, requestedIsbn) {
 }
 
 export async function listFeaturedBooks() {
-  const {data, error} = await catalogQuery()
+  const {data, error} = await publicCatalogQuery()
     .order("creado_en", {ascending: false})
     .order("id")
     .limit(2);
@@ -103,16 +110,18 @@ export async function searchCatalogBooks(query) {
   const pattern = "%" + term.replace(/[\\%_]/g, "\\$&").replaceAll("*", "\\%") + "%";
   const isbn = term.replace(/[\s-]/g, "").toUpperCase();
   const queries = [
-    catalogQuery().ilike("titulo", pattern),
-    catalogQuery(catalogColumns + ", coincidencias:obras_autores!inner(autores!inner(nombre))")
+    publicCatalogQuery().ilike("titulo", pattern),
+    publicCatalogQuery(catalogColumns + ", coincidencias:obras_autores!inner(autores!inner(nombre))")
       .ilike("coincidencias.autores.nombre", pattern),
   ];
   if (/^[0-9]{13}$/.test(isbn)) {
-    queries.push(catalogQuery(catalogColumns + ", coincidencias:ediciones!inner(isbn_13)")
-      .eq("coincidencias.isbn_13", isbn));
+    queries.push(publicCatalogQuery(catalogColumns + ", coincidencias:ediciones!inner(isbn_13)")
+      .eq("coincidencias.isbn_13", isbn)
+      .or("alta_manual.eq.false,estado_verificacion.eq.verificada", {referencedTable: "coincidencias"}));
   } else if (/^[0-9]{9}[0-9X]$/.test(isbn)) {
-    queries.push(catalogQuery(catalogColumns + ", coincidencias:ediciones!inner(isbn_10)")
-      .eq("coincidencias.isbn_10", isbn));
+    queries.push(publicCatalogQuery(catalogColumns + ", coincidencias:ediciones!inner(isbn_10)")
+      .eq("coincidencias.isbn_10", isbn)
+      .or("alta_manual.eq.false,estado_verificacion.eq.verificada", {referencedTable: "coincidencias"}));
   }
 
   const results = await Promise.all(queries.map(request =>
@@ -207,19 +216,48 @@ export async function addBook(userId, b) {
   return toBook(data);
 }
 
+export async function getReaderActivity() {
+  const {data, error} = await supabase.rpc("obtener_mi_actividad_lectora").single();
+  if (error) fail(error, "No pudimos cargar tu actividad lectora.");
+  return data;
+}
+
 // ---- Perfiles
+const profileColumns = "nombre,apellido,alias,cumple_dia,cumple_mes,avatar_id,pais_id,provincia_id,localidad_id,pais:paises(nombre),provincia:provincias(nombre),localidad:localidades(nombre)";
+
 export async function getProfile(userId) {
-  const {data, error} = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+  const {data, error} = await supabase.from("usuarios").select(profileColumns).eq("id", userId).maybeSingle();
   if (error) fail(error, "No pudimos cargar tu perfil.");
   return toProfile(data);
 }
+
 export async function saveProfile(userId, f) {
-  const {data, error} = await supabase.from("profiles")
-    .update({nombre: f.nombre, apellido: f.apellido, alias: f.alias, pais: f.pais, provincia: f.provincia, localidad: f.localidad})
-    .eq("id", userId).select().single();
-  if (error) fail(error);
+  const {data, error} = await supabase.from("usuarios")
+    .upsert({
+      id: userId, nombre: f.nombre, apellido: f.apellido, alias: f.alias,
+      pais_id: f.pais_id, provincia_id: f.provincia_id, localidad_id: f.localidad_id,
+      cumple_dia: f.cumple_dia, cumple_mes: f.cumple_mes,
+      ...(f.avatar_id !== undefined ? {avatar_id: f.avatar_id} : {}),
+    }, {onConflict: "id", defaultToNull: false})
+    .select(profileColumns).single();
+  if (error) fail(error, "No pudimos guardar tu perfil.");
   return toProfile(data);
 }
+
+export async function listProfileLocations(countryId, provinceId) {
+  let query;
+  if (provinceId) {
+    query = supabase.from("localidades").select("id,nombre").eq("provincia_id", provinceId);
+  } else if (countryId) {
+    query = supabase.from("provincias").select("id,nombre").eq("pais_id", countryId);
+  } else {
+    query = supabase.from("paises").select("id,nombre");
+  }
+  const {data, error} = await query.eq("activo", true).order("nombre").order("id");
+  if (error) fail(error, "No pudimos cargar las ubicaciones.");
+  return data;
+}
+
 export async function aliasAvailable(alias) {
   const {data, error} = await supabase.rpc("alias_available", {a: alias});
   return error ? true : Boolean(data); // si falla la consulta, la base de datos igual impide duplicados

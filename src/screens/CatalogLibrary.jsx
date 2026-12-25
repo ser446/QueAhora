@@ -1,17 +1,8 @@
 import {useEffect,useRef,useState} from "react";
 import {changeCatalogReadingStatus,listCatalogLibrary} from "../db.js";
-import {supabase} from "../supabase.js";
+import {loadOwnCovers,saveOwnCover} from "../personalCovers.js";
 import {useCoverFallback} from "../useCoverFallback.js";
 import {Cover,GoogleBooksCredit} from "../ui.jsx";
-
-async function loadOwnCovers(){
- const {data,error}=await supabase.rpc("listar_mis_portadas_sugeridas");
- if(error||!data?.length)return {};
- const {data: signed}=await supabase.storage.from("portadas-sugeridas")
-  .createSignedUrls(data.map(cover=>cover.ruta),900);
- const urls=new Map(signed?.map(cover=>[cover.path,cover.signedUrl]));
- return Object.fromEntries(data.map(cover=>[cover.biblioteca_id,urls.get(cover.ruta)]));
-}
 
 const labels={pendiente:"Quiero leer",leyendo:"Leyendo",terminado:"Leído",abandonado:"Abandonado"};
 
@@ -81,9 +72,32 @@ export default function CatalogLibrary({userId,go,filter,initialReadQuery="",car
  };
 
  const [ownCovers,setOwnCovers]=useState({});
+ const [editingCover,setEditingCover]=useState(null);
+ const [coversReady,setCoversReady]=useState(false);
+ async function changeCover(entryId,file){
+  if(saving)return;
+  setSaving(true);
+  setFeedback(null);
+  try{
+   const next=await saveOwnCover(userId,entryId,file);
+   if(!mounted.current)return;
+   setOwnCovers(current=>({...current,[entryId]:next}));
+   setEditingCover(null);
+   setFeedback({message:next?"Portada personal guardada.":"Ahora se muestra la portada del catálogo."});
+  }catch(error){
+   if(mounted.current)setFeedback({error:true,message:error.message});
+  }finally{
+   if(mounted.current)setSaving(false);
+  }
+ }
+
  useEffect(()=>{
   let active=true;
-  loadOwnCovers().then(covers=>{if(active)setOwnCovers(covers)}).catch(()=>{});
+  loadOwnCovers().then(covers=>{
+   if(active){setOwnCovers(covers);setCoversReady(true)}
+  }).catch(()=>{
+   if(active)setFeedback({error:true,message:"No pudimos cargar tus portadas personales."});
+  });
   return()=>{active=false};
  },[userId]);
 
@@ -128,13 +142,13 @@ export default function CatalogLibrary({userId,go,filter,initialReadQuery="",car
    <button className="chip" onClick={()=>setFeedback(null)}>Ahora no</button>
   </div>}
   {visible.map(entry=>{
-   const privateCover=ownCovers[entry.id];
+   const privateCover=ownCovers[entry.id]?.url;
    const cover=covers.cover(entry.book.coverUrl);
    return <article className="catalog-library-card" key={entry.id}>
    <div className="catalog-library-row">
     <button className="catalog-library-book"
     disabled={saving} onClick={()=>go("catalogBook",{id:entry.book.id,from:"library",libraryFilter:filter,readQuery,carriedCover:covers.handoff(entry.book.coverUrl),finishedOn:entry.finishedOn,reviewEntryId:entry.status==="terminado"?entry.id:null})}>
-    <Cover b={entry.book} cls="mini" url={privateCover||cover.url} onUnavailable={privateCover?()=>setOwnCovers(current=>({...current,[entry.id]:null})):cover.onUnavailable}/>
+    <Cover b={entry.book} cls="mini" url={privateCover||cover.url} onUnavailable={privateCover?()=>setOwnCovers(current=>({...current,[entry.id]:{url:null}})):cover.onUnavailable}/>
     <div><b>{entry.book.t}</b>{entry.book.a&&<div className="muted">{entry.book.a}</div>}
     {entry.format&&<div className="muted">Formato · {entry.format}</div>}</div>
     </button>
@@ -152,6 +166,23 @@ export default function CatalogLibrary({userId,go,filter,initialReadQuery="",car
      : <span className="muted">{labels[entry.status]}</span>}
    </div>
    {!privateCover&&cover.sourceUrl&&<GoogleBooksCredit url={cover.sourceUrl}/>}
+   {coversReady&&<button className="chip" type="button" disabled={saving}
+    onClick={()=>setEditingCover(editingCover===entry.id?null:entry.id)}>
+    {ownCovers[entry.id]?"Cambiar portada personal":"Agregar portada personal"}
+   </button>}
+   {editingCover===entry.id&&<form onSubmit={event=>{
+    event.preventDefault();
+    const file=new FormData(event.currentTarget).get("portada");
+    changeCover(entry.id,file);
+   }}>
+    <label>Imagen para tu biblioteca
+     <input className="field" name="portada" type="file" required disabled={saving}
+      accept="image/jpeg,image/png,image/webp"/>
+    </label>
+    <button className="chip" type="submit" disabled={saving}>Guardar portada</button>
+    {ownCovers[entry.id]&&<button className="chip" type="button" disabled={saving}
+     onClick={()=>changeCover(entry.id,null)}>Usar portada del catálogo</button>}
+   </form>}
    {finishingId===entry.id&&<form onSubmit={event=>{
     event.preventDefault();
     changeStatus(entry,"terminado",finishedOn);
